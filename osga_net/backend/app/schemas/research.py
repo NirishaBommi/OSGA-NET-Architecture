@@ -10,6 +10,8 @@ class EvaluationResponse(BaseModel):
     stratified: dict | None
     calibration: dict | None
     predictions_count: int
+    checkpoint_present: bool = False
+    is_placeholder: bool = False
     note: str
 
 

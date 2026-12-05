@@ -45,12 +45,13 @@ class GATLayer(nn.Module):
 class OSGANet(nn.Module):
     def __init__(self, pretrained=True, use_landmark=True, use_film=True, use_gat=True,
                  ordinal=True, use_chron=False, feat_dim=1280, gat_dim=256, heads=4,
-                 num_bins=NUM_BINS, roi_frac=0.17, dropout=0.2):
+                 num_bins=NUM_BINS, roi_frac=0.17, dropout=0.2, detach_roi_coords=True):
         super().__init__()
         self.cfg = dict(pretrained=pretrained, use_landmark=use_landmark, use_film=use_film, use_gat=use_gat,
-                        ordinal=ordinal, use_chron=use_chron)
+                        ordinal=ordinal, use_chron=use_chron, detach_roi_coords=detach_roi_coords)
         self.use_landmark, self.use_film, self.use_gat = use_landmark, use_film, use_gat
         self.ordinal, self.use_chron, self.roi_frac = ordinal, use_chron, roi_frac
+        self.detach_roi_coords = detach_roi_coords
         self.backbone = effnet_features(pretrained)
         D = feat_dim
         if use_landmark:
@@ -105,7 +106,8 @@ class OSGANet(nn.Module):
             heat = self.heat_head(feat)
             coords = self.soft_argmax(heat)
             half = self.roi_frac * Wf
-            cx, cy = coords[..., 0].detach() * Wf, coords[..., 1].detach() * Hf
+            c_roi = coords.detach() if self.detach_roi_coords else coords
+            cx, cy = c_roi[..., 0] * Wf, c_roi[..., 1] * Hf
             bidx = torch.arange(B, device=feat.device, dtype=torch.float32).view(B, 1).expand(B, NUM_NODES)
             boxes = torch.stack([bidx, cx - half, cy - half, cx + half, cy + half], -1).reshape(-1, 5)
             r = roi_align(feat.float(), boxes, output_size=2, spatial_scale=1.0, sampling_ratio=2, aligned=True)

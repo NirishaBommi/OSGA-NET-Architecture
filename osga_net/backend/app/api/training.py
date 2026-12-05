@@ -11,15 +11,17 @@ router = APIRouter(prefix="/training", tags=["Training"])
 class TrainingStartConfig(BaseModel):
     splits_path: str | None = None
     img_size: int = 384
-    batch_size: int = 4
-    epochs1: int = 2
-    epochs2: int = 4
+    batch_size: int = 32
+    epochs1: int = 20
+    epochs2: int = 50
     lr: float = 3e-4
     backbone_lr_mult: float = 0.1
     weight_decay: float = 1e-4
     lam: float = 0.3
     sigma: float = 6.0
     patience: int = 10
+    pretrained: bool = True
+    detach_roi_coords: bool = True
     resume: bool = False
 
 

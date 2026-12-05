@@ -18,6 +18,7 @@ import {
   Info,
   Layers,
   Loader2,
+  Menu,
   Network,
   Play,
   Pause,
@@ -29,6 +30,7 @@ import {
   Trash2,
   Upload,
   User as UserIcon,
+  X,
   XCircle,
 } from "lucide-react";
 
@@ -81,6 +83,7 @@ const ANATOMICAL_NAMES = [
 export const ResearchWorkstation: React.FC = () => {
   // Navigation: overview | analyze | training | evaluation | architecture
   const [activeTab, setActiveTab] = useState<"overview" | "analyze" | "training" | "evaluation" | "architecture">("overview");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Analysis Form State
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -96,9 +99,10 @@ export const ResearchWorkstation: React.FC = () => {
 
   // Training Telemetry State
   const [trainConfigOpen, setTrainConfigOpen] = useState(false);
-  const [trainEpochs1, setTrainEpochs1] = useState(2);
-  const [trainEpochs2, setTrainEpochs2] = useState(4);
-  const [trainBatchSize, setTrainBatchSize] = useState(2);
+  const [trainEpochs1, setTrainEpochs1] = useState(20);
+  const [trainEpochs2, setTrainEpochs2] = useState(50);
+  const [trainBatchSize, setTrainBatchSize] = useState(32);
+  const [trainPretrained, setTrainPretrained] = useState(true);
   const [trainActionLoading, setTrainActionLoading] = useState(false);
   const [evalSplit, setEvalSplit] = useState<"val" | "test">("val");
   const [subgroupFilter, setSubgroupFilter] = useState("all");
@@ -201,6 +205,7 @@ export const ResearchWorkstation: React.FC = () => {
         epochs1: trainEpochs1,
         epochs2: trainEpochs2,
         batch_size: trainBatchSize,
+        pretrained: trainPretrained,
       });
       setTrainConfigOpen(false);
       refetchTrainingStatus();
@@ -256,18 +261,40 @@ export const ResearchWorkstation: React.FC = () => {
 
   return (
     <div className="flex min-h-screen bg-[#f7f9fd] text-[#202d48] font-sans antialiased">
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-[#101522]/40 z-20 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* 1. Left Sidebar Navigation */}
-      <aside className="w-64 fixed inset-y-0 left-0 bg-white border-r border-[#e9edf5] p-6 flex flex-col z-30 shadow-sm">
-        <div className="flex items-center gap-3 pb-8 px-2 border-b border-[#f0f2f8]">
-          <div className="w-10 h-10 rounded-xl bg-[#101522] flex items-center justify-center text-white font-bold text-lg shadow-sm">
-            OS
-          </div>
-          <div>
-            <div className="font-extrabold text-lg tracking-tight text-[#142042]">
-              OSGA<span className="text-[#6378ec]">-Net</span>
+      <aside
+        className={`w-64 fixed inset-y-0 left-0 bg-white border-r border-[#e9edf5] p-6 flex flex-col z-30 shadow-sm overflow-y-auto transition-transform duration-200 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        } md:translate-x-0`}
+      >
+        <div className="flex items-center justify-between pb-8 px-2 border-b border-[#f0f2f8]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#101522] flex items-center justify-center text-white font-bold text-lg shadow-sm">
+              OS
             </div>
-            <div className="text-[11px] font-semibold text-[#8c98ad]">Bone Age AI Workstation</div>
+            <div>
+              <div className="font-extrabold text-lg tracking-tight text-[#142042]">
+                OSGA<span className="text-[#6378ec]">-Net</span>
+              </div>
+              <div className="text-[11px] font-semibold text-[#8c98ad]">Bone Age AI Workstation</div>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden p-1.5 text-[#78859b] hover:text-[#142042] rounded-lg"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         <div className="mt-6 text-[10px] font-bold tracking-widest text-[#a7b0c1] uppercase px-3 mb-3">
@@ -287,7 +314,10 @@ export const ResearchWorkstation: React.FC = () => {
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id as any)}
+                onClick={() => {
+                  setActiveTab(item.id as any);
+                  setSidebarOpen(false);
+                }}
                 className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-semibold text-xs text-left transition-all ${
                   active
                     ? "bg-[#edf0ff] text-[#5b6de0] shadow-sm font-bold"
@@ -302,26 +332,36 @@ export const ResearchWorkstation: React.FC = () => {
         </nav>
 
         {/* Sidebar Footer info */}
-        <div className="mt-auto bg-gradient-to-br from-[#f0efff] to-[#eaf6ff] p-4 rounded-2xl border border-[#e2e6fa] text-xs">
-          <div className="flex items-center gap-2 font-bold text-[#354366]">
-            <Sparkles className="w-3.5 h-3.5 text-[#6378ec]" />
-            OSGA-Net Research
-          </div>
-          <p className="text-[11px] text-[#7887a4] mt-1.5 leading-relaxed">
-            13-region GAT with per-node FiLM conditioning & ordinal distribution regression.
-          </p>
-          <div className="mt-2.5 pt-2 border-t border-[#d8e0f5] flex items-center justify-between text-[10px] font-semibold text-[#8492b0]">
-            <span>Device: {systemInfo?.device?.toUpperCase() || "CPU"}</span>
-            <span>v2.0</span>
+        <div className="mt-auto pt-4">
+          <div className="bg-gradient-to-br from-[#f0efff] to-[#eaf6ff] p-4 rounded-2xl border border-[#e2e6fa] text-xs">
+            <div className="flex items-center gap-2 font-bold text-[#354366]">
+              <Sparkles className="w-3.5 h-3.5 text-[#6378ec]" />
+              OSGA-Net Research
+            </div>
+            <p className="text-[11px] text-[#7887a4] mt-1.5 leading-relaxed">
+              13-region GAT with per-node FiLM conditioning & ordinal distribution regression.
+            </p>
+            <div className="mt-2.5 pt-2 border-t border-[#d8e0f5] flex items-center justify-between text-[10px] font-semibold text-[#8492b0]">
+              <span>Device: {systemInfo?.device?.toUpperCase() || "CPU"}</span>
+              <span>v2.0</span>
+            </div>
           </div>
         </div>
       </aside>
 
       {/* 2. Main Content Area */}
-      <div className="ml-64 flex-1 flex flex-col min-w-0">
+      <div className="md:ml-64 flex-1 flex flex-col min-w-0">
         {/* Topbar */}
-        <header className="h-16 bg-white border-b border-[#e9edf5] flex items-center justify-between px-8 z-20 sticky top-0 shadow-xs">
+        <header className="h-16 bg-white border-b border-[#e9edf5] flex items-center justify-between px-4 sm:px-8 z-20 sticky top-0 shadow-xs">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="md:hidden p-2 -ml-1 text-[#55637e] hover:bg-[#f4f6ff] rounded-lg"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
             <span className="text-xs font-semibold text-[#9ba5b5]">Workspace</span>
             <span className="text-xs text-[#cbd3e0]">/</span>
             <span className="text-xs font-bold text-[#34405a] capitalize">
@@ -355,7 +395,7 @@ export const ResearchWorkstation: React.FC = () => {
         </header>
 
         {/* Content Body */}
-        <main className="p-8 max-w-7xl mx-auto w-full flex-1">
+        <main className="p-4 sm:p-6 md:p-8 pb-12 max-w-7xl mx-auto w-full flex-1">
           {/* TAB 1: OVERVIEW */}
           {activeTab === "overview" && (
             <div className="space-y-6">
@@ -595,7 +635,7 @@ export const ResearchWorkstation: React.FC = () => {
                               preserveAspectRatio="none"
                             >
                               {analysisResult.landmarks.map((lm: LandmarkCoord, i: number) => {
-                                const weight = analysisResult.readout_weights?.[String(i)] ?? 0.07;
+                                const weight = analysisResult.readout_weights?.[lm.name] ?? analysisResult.readout_weights?.[String(i)] ?? 0.07;
                                 const radius = Math.max(1.5, Math.min(4.5, weight * 25));
                                 return (
                                   <g key={i}>
@@ -776,6 +816,30 @@ export const ResearchWorkstation: React.FC = () => {
                               {analysisResult.uncertainty.variance.toFixed(2)}
                             </span>
                           </div>
+                          {analysisResult.uncertainty.central_95_mass_interval_months && (
+                            <div className="flex justify-between py-1">
+                              <span className="text-[#8c98ad]">95% Interval:</span>
+                              <span className="font-bold text-[#2a3650]">
+                                {analysisResult.uncertainty.central_95_mass_interval_months[0].toFixed(0)}–{analysisResult.uncertainty.central_95_mass_interval_months[1].toFixed(0)} mo
+                              </span>
+                            </div>
+                          )}
+                          {analysisResult.uncertainty.needs_review !== null && (
+                            <div className="flex justify-between items-center py-1">
+                              <span className="text-[#8c98ad]">Triage Status:</span>
+                              <span
+                                className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${
+                                  analysisResult.uncertainty.needs_review
+                                    ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                    : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                }`}
+                              >
+                                {analysisResult.uncertainty.needs_review
+                                  ? `Needs Review (σ > ${analysisResult.uncertainty.calibration_threshold?.toFixed(1) ?? "τ"})`
+                                  : `Pass (σ ≤ ${analysisResult.uncertainty.calibration_threshold?.toFixed(1) ?? "τ"})`}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Download Report Button */}
@@ -857,7 +921,8 @@ export const ResearchWorkstation: React.FC = () => {
                         </thead>
                         <tbody className="divide-y divide-[#f7f9fd]">
                           {ANATOMICAL_NAMES.map((name, idx) => {
-                            const weight = analysisResult.readout_weights?.[String(idx)] ?? 0.07;
+                            const nodeKey = analysisResult.landmarks?.[idx]?.name;
+                            const weight = (nodeKey ? analysisResult.readout_weights?.[nodeKey] : undefined) ?? analysisResult.readout_weights?.[String(idx)] ?? 0.07;
                             return (
                               <tr key={idx} className="hover:bg-[#fbfcfe]">
                                 <td className="py-1.5 font-medium text-[#2d3a54]">{name}</td>
@@ -964,13 +1029,39 @@ export const ResearchWorkstation: React.FC = () => {
                       <input
                         type="number"
                         min="1"
-                        max="32"
+                        max="128"
                         value={trainBatchSize}
                         onChange={(e) => setTrainBatchSize(parseInt(e.target.value) || 2)}
                         className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-[#d8e0f2] bg-[#fbfcfe]"
                       />
                     </div>
                   </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs font-bold text-[#5e6c86] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={trainPretrained}
+                        onChange={(e) => setTrainPretrained(e.target.checked)}
+                        className="rounded border-[#d8e0f2] text-[#6378ec]"
+                      />
+                      Pretrained (ImageNet)
+                    </label>
+                    <p className="text-[11px] text-[#8c98ad]">
+                      Smoke-test values (e.g. 2/3/2) will NOT produce meaningful MAE/RMSE.
+                    </p>
+                  </div>
+                  {(!datasetSummary?.splits_present || (datasetSummary?.total_samples ?? 0) < 100) && (
+                    <div className="p-3 bg-[#fff8eb] border border-[#f5d59c] text-[#9a6315] text-xs rounded-xl flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#d98b24]" />
+                      <span>
+                        <strong>Small / Incomplete Dataset Warning:</strong>{" "}
+                        {datasetSummary?.splits_present
+                          ? `The current splits file has only ${datasetSummary.total_samples} sample(s) (< 100).`
+                          : "No valid splits.csv was found."}{" "}
+                        Training on this dataset will not reproduce paper-scale MAE/RMSE.
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       onClick={() => setTrainConfigOpen(false)}
@@ -1084,7 +1175,9 @@ export const ResearchWorkstation: React.FC = () => {
                             <td className="py-2 font-mono text-[#78879e]">{h.val_rmse?.toFixed(1) || "—"}</td>
                             <td className="py-2 font-mono text-[#78879e]">{h.heatmap_mse?.toFixed(4) || "—"}</td>
                             <td className="py-2 font-mono text-[#78879e]">{h.kl_loss?.toFixed(4) || "—"}</td>
-                            <td className="py-2 text-right text-[#9aa6bb]">{h.duration_sec ? `${h.duration_sec}s` : "—"}</td>
+                            <td className="py-2 text-right text-[#9aa6bb]">
+                              {(h.duration_sec ?? h.sec) ? `${h.duration_sec ?? h.sec}s` : "—"}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -1123,6 +1216,22 @@ export const ResearchWorkstation: React.FC = () => {
                 </div>
               </div>
 
+              {evaluationData?.available &&
+                (!isTrained ||
+                  evaluationData?.checkpoint_present === false ||
+                  (evaluationData?.overall?.n ?? 0) < 100 ||
+                  evaluationData?.is_placeholder) && (
+                  <div className="p-4 bg-[#fff8eb] border border-[#f5d59c] text-[#9a6315] text-xs rounded-2xl flex items-start gap-3">
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#d98b24]" />
+                    <div>
+                      <span className="font-bold">Placeholder / Smoke-Test Metrics: </span>
+                      These metrics come from a placeholder/smoke-test run and are not paper results
+                      {!isTrained || evaluationData?.checkpoint_present === false ? " (best.pt checkpoint missing)" : ""}
+                      {(evaluationData?.overall?.n ?? 0) < 100 ? ` (n=${evaluationData?.overall?.n ?? 0} < 100)` : ""}.
+                    </div>
+                  </div>
+                )}
+
               {/* 4 Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-[#e9edf5] shadow-xs">
@@ -1144,8 +1253,8 @@ export const ResearchWorkstation: React.FC = () => {
                 <div className="bg-white p-5 rounded-2xl border border-[#e9edf5] shadow-xs">
                   <div className="text-xs font-bold text-[#7e8a9f]">Within ±6 Months</div>
                   <div className="text-2xl font-extrabold text-[#33ad91] mt-2">
-                    {evaluationData?.overall?.acc_6mo !== undefined
-                      ? `${(evaluationData.overall.acc_6mo * 100).toFixed(1)}%`
+                    {evaluationData?.overall?.acc_6mo !== undefined && evaluationData?.overall?.acc_6mo !== null
+                      ? `${evaluationData.overall.acc_6mo.toFixed(1)}%`
                       : "Pending"}
                   </div>
                   <div className="text-[11px] text-[#8c98ad] mt-1">Tight tolerance clinical accuracy</div>
@@ -1154,8 +1263,8 @@ export const ResearchWorkstation: React.FC = () => {
                 <div className="bg-white p-5 rounded-2xl border border-[#e9edf5] shadow-xs">
                   <div className="text-xs font-bold text-[#7e8a9f]">Within ±12 Months</div>
                   <div className="text-2xl font-extrabold text-[#e9a15e] mt-2">
-                    {evaluationData?.overall?.acc_12mo !== undefined
-                      ? `${(evaluationData.overall.acc_12mo * 100).toFixed(1)}%`
+                    {evaluationData?.overall?.acc_12mo !== undefined && evaluationData?.overall?.acc_12mo !== null
+                      ? `${evaluationData.overall.acc_12mo.toFixed(1)}%`
                       : "Pending"}
                   </div>
                   <div className="text-[11px] text-[#8c98ad] mt-1">Broad tolerance clinical accuracy</div>
@@ -1353,7 +1462,7 @@ export const ResearchWorkstation: React.FC = () => {
         </main>
 
         {/* Footer */}
-        <footer className="px-8 py-4 border-t border-[#e9edf5] text-[11px] text-[#97a3b8] flex justify-between items-center bg-white">
+        <footer className="px-4 sm:px-8 py-4 border-t border-[#e9edf5] text-[11px] text-[#97a3b8] flex flex-col sm:flex-row gap-2 justify-between items-center bg-white">
           <span>OSGA-Net Research Workstation · Academic Prototype · Not for Autonomous Clinical Diagnosis</span>
           <span>RSNA Pediatric Bone Age Benchmark</span>
         </footer>

@@ -172,6 +172,8 @@ export interface EvaluationResponse {
     reliability: Array<{ bin_min: number; bin_max: number; mean_pred_std: number; mean_abs_err: number; count: number }>;
   } | null;
   predictions_count: number;
+  checkpoint_present?: boolean;
+  is_placeholder?: boolean;
   note: string;
 }
 

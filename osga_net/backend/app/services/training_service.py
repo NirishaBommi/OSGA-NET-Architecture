@@ -31,6 +31,20 @@ def cosine_lr(base: float, t: int, T: int, warm: int = 0) -> float:
     return base * 0.5 * (1 + math.cos(math.pi * (t - warm) / max(1, T - warm)))
 
 
+def extract_loss_parts(parts: dict[str, float], stage: int) -> tuple[float, float]:
+    """Map osga.losses.total_loss parts dict {'heat', ['main']} to (heatmap_mse, kl_loss)."""
+    if "heat" not in parts:
+        logger.error("Missing 'heat' key in total_loss output: %s", list(parts.keys()))
+        raise KeyError("Missing required 'heat' key in total_loss parts")
+    heat_mse = float(parts["heat"])
+    if stage == 1:
+        return heat_mse, 0.0
+    if "main" not in parts:
+        logger.error("Missing 'main' key in total_loss output for stage %d: %s", stage, list(parts.keys()))
+        raise KeyError(f"Missing required 'main' key in total_loss parts for stage {stage}")
+    return heat_mse, float(parts["main"])
+
+
 class TrainingManager:
     _instance: TrainingManager | None = None
 
@@ -53,7 +67,7 @@ class TrainingManager:
         self._stop_requested = threading.Event()
         self._subscribers: list[Callable[[dict[str, Any]], None]] = []
         
-        # Load existing history if available
+        # Load existing history and restore completed checkpoint metadata if available
         hist_file = self.out_dir / "history.json"
         if hist_file.is_file():
             try:
@@ -65,6 +79,24 @@ class TrainingManager:
                             self.best_mae = min(maes)
             except Exception:
                 pass
+
+        best_file = self.out_dir / "best.pt"
+        args_file = self.out_dir / "args.json"
+        if self.history:
+            last_entry = self.history[-1]
+            self.current_stage = int(last_entry.get("stage", 0) or 0)
+            self.current_epoch = int(last_entry.get("epoch", len(self.history)) or len(self.history))
+            if args_file.is_file():
+                try:
+                    with open(args_file, "r") as af:
+                        args_data = json.load(af)
+                    self.total_epochs = int(args_data.get("epochs1", 0) or 0) + int(args_data.get("epochs2", 0) or 0)
+                except Exception:
+                    pass
+            if self.total_epochs <= 0:
+                self.total_epochs = self.current_epoch
+            if best_file.is_file():
+                self.status = "completed"
 
     @classmethod
     def get_instance(cls) -> TrainingManager:
@@ -134,15 +166,17 @@ class TrainingManager:
         self,
         splits_path: str | Path | None = None,
         img_size: int = 384,
-        batch_size: int = 4,
-        epochs1: int = 5,
-        epochs2: int = 15,
+        batch_size: int = 32,
+        epochs1: int = 20,
+        epochs2: int = 50,
         lr: float = 3e-4,
         backbone_lr_mult: float = 0.1,
         weight_decay: float = 1e-4,
         lam: float = 0.3,
         sigma: float = 6.0,
         patience: int = 10,
+        pretrained: bool = True,
+        detach_roi_coords: bool = True,
         resume: bool = False,
     ) -> dict[str, Any]:
         if self.status in ("running_stage1", "running_stage2"):
@@ -171,6 +205,8 @@ class TrainingManager:
             "lam": lam,
             "sigma": sigma,
             "patience": patience,
+            "pretrained": pretrained,
+            "detach_roi_coords": detach_roi_coords,
             "resume": resume,
         }
 
@@ -209,8 +245,30 @@ class TrainingManager:
             tl = DataLoader(BoneAgeDataset(trn, train=True, **kw), cfg["batch_size"], shuffle=True)
             vl = DataLoader(BoneAgeDataset(val, train=False, **kw), cfg["batch_size"], shuffle=False)
 
-            mkw = dict(pretrained=False, use_landmark=True, use_film=True, use_gat=True, ordinal=True, use_chron=False)
-            model = build_model("osga", **mkw).to(dev)
+            pretrained_req = bool(cfg.get("pretrained", True))
+            detach_roi_coords = bool(cfg.get("detach_roi_coords", True))
+            mkw = dict(
+                pretrained=pretrained_req,
+                use_landmark=True,
+                use_film=True,
+                use_gat=True,
+                ordinal=True,
+                use_chron=False,
+                detach_roi_coords=detach_roi_coords,
+            )
+            try:
+                model = build_model("osga", **mkw).to(dev)
+            except Exception as exc:
+                if pretrained_req:
+                    logger.warning(
+                        "Could not load ImageNet-pretrained EfficientNetV2-S weights (%s); "
+                        "falling back to from-scratch initialization (pretrained=False).",
+                        exc,
+                    )
+                    mkw["pretrained"] = False
+                    model = build_model("osga", **mkw).to(dev)
+                else:
+                    raise
 
             e1 = cfg["epochs1"]
             E = e1 + cfg["epochs2"]
@@ -273,9 +331,10 @@ class TrainingManager:
                     opt.step()
 
                     bs = len(b["id"])
+                    heat_mse, kl_loss = extract_loss_parts(parts, stage)
                     run_loss += loss.item() * bs
-                    run_heatmap += parts.get("heat_mse", 0.0) * bs
-                    run_kl += parts.get("kl", 0.0) * bs
+                    run_heatmap += heat_mse * bs
+                    run_kl += kl_loss * bs
                     n_samples += bs
 
                     if (bidx + 1) % max(1, len(tl) // 4) == 0 or (bidx + 1) == len(tl):

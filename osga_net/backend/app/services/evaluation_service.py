@@ -150,13 +150,19 @@ class EvaluationService:
         try:
             with open(metrics_file, "r") as f:
                 data = json.load(f)
+            overall = data.get("overall")
+            n_samples = (overall or {}).get("n", 0) or 0
+            checkpoint_present = (metrics_file.parent / "best.pt").is_file()
+            is_placeholder = (not checkpoint_present) or (n_samples < 100)
             return {
                 "available": True,
                 "split": split,
-                "overall": data.get("overall"),
+                "overall": overall,
                 "stratified": data.get("stratified"),
                 "calibration": data.get("calibration"),
-                "predictions_count": data.get("overall", {}).get("n", 0),
+                "predictions_count": n_samples,
+                "checkpoint_present": checkpoint_present,
+                "is_placeholder": is_placeholder,
                 "note": f"Real evaluation metrics loaded from {metrics_file.name}."
             }
         except Exception as e:

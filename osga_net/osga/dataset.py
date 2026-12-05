@@ -59,6 +59,11 @@ class BoneAgeDataset(Dataset):
 
     def _augment(self, sq, lm):
         S = self.img_size
+        if np.random.rand() < 0.5:
+            sq = cv2.flip(sq, 1)
+            if lm is not None:
+                lm = lm.copy()
+                lm[:, 0] = 1.0 - lm[:, 0]
         ang = np.random.uniform(-15, 15)
         sc = np.random.uniform(0.9, 1.1)
         tx, ty = np.random.uniform(-0.05, 0.05, 2) * S
@@ -85,11 +90,11 @@ class BoneAgeDataset(Dataset):
                 lm = np.stack([(raw[:, 0] * w + px) / S, (raw[:, 1] * h + py) / S], 1).astype(np.float32)
                 valid = (~np.isnan(lm).any(1)).astype(np.float32)
                 lm = np.nan_to_num(lm, nan=0.5)
-        if self.train:
-            sq, lm = self._augment(sq, lm)
-        if self.landmark_source == "template":
+        elif self.landmark_source == "template":
             lm = template_landmarks(sq)
             valid = np.ones(NUM_NODES, np.float32)
+        if self.train:
+            sq, lm = self._augment(sq, lm)
         if lm is None:
             lm = np.full((NUM_NODES, 2), 0.5, np.float32)
         valid = valid * ((lm >= 0) & (lm <= 1)).all(1).astype(np.float32)

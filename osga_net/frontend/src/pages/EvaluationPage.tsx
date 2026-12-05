@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart2, Info, AlertCircle, TrendingUp, CheckCircle2 } from "lucide-react";
-import { fetchEvaluation } from "../services/api";
+import { BarChart2, Info, AlertCircle, TrendingUp, CheckCircle2, AlertTriangle } from "lucide-react";
+import { fetchEvaluation, fetchModelStatus } from "../services/api";
 
 export const EvaluationPage: React.FC = () => {
   const [split, setSplit] = useState<string>("val");
@@ -11,9 +11,21 @@ export const EvaluationPage: React.FC = () => {
     queryFn: () => fetchEvaluation(split),
   });
 
+  const { data: modelStatus } = useQuery({
+    queryKey: ["modelStatus"],
+    queryFn: fetchModelStatus,
+  });
+
   const overall = evaluation?.overall;
   const stratified = evaluation?.stratified;
   const calib = evaluation?.calibration;
+  const isPlaceholderRun = Boolean(
+    evaluation?.available &&
+      (!modelStatus?.checkpoint_loaded ||
+        evaluation?.checkpoint_present === false ||
+        (overall?.n ?? 0) < 100 ||
+        evaluation?.is_placeholder)
+  );
 
   return (
     <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-6">
@@ -65,6 +77,18 @@ export const EvaluationPage: React.FC = () => {
       {/* Active Evaluation Metrics if available */}
       {evaluation?.available && overall && (
         <>
+          {isPlaceholderRun && (
+            <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/60 text-amber-200 flex items-start gap-3 text-xs">
+              <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Placeholder / Smoke-Test Run: </span>
+                These metrics come from a placeholder/smoke-test run and are not paper results
+                {evaluation?.checkpoint_present === false || !modelStatus?.checkpoint_loaded ? " (best.pt checkpoint missing)" : ""}
+                {(overall?.n ?? 0) < 100 ? ` (n=${overall.n} < 100)` : ""}.
+              </div>
+            </div>
+          )}
+
           {/* Key Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div className="p-5 rounded-xl bg-navy-900 border border-slate-800 space-y-1">
