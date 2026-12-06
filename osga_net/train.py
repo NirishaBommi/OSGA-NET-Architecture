@@ -20,6 +20,8 @@ def get_args(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--splits", required=True); p.add_argument("--out", required=True)
     p.add_argument("--model", default="osga", choices=["osga", "resnet18", "effnet_concat", "effnet_xattn"])
+    p.add_argument("--variant", choices=["full", "osga_full", "no_gat", "no_film", "no_ordinal", "no_landmark"],
+                   help="shorthand to select one Table V ablation configuration")
     p.add_argument("--no_gat", action="store_true"); p.add_argument("--no_film", action="store_true")
     p.add_argument("--no_ordinal", action="store_true"); p.add_argument("--no_landmark", action="store_true")
     p.add_argument("--detach_roi_coords", action=argparse.BooleanOptionalAction, default=True,
@@ -40,7 +42,13 @@ def get_args(argv=None):
     p.add_argument("--max_samples", type=int, default=0, help="debug: cap samples per split")
     p.add_argument("--init_ckpt", help="optional checkpoint weights to initialize from (e.g. progressive resize)")
     p.add_argument("--resume", action="store_true")
-    return p.parse_args(argv)
+    a = p.parse_args(argv)
+    if a.variant:
+        a.no_gat = a.no_gat or a.variant == "no_gat"
+        a.no_film = a.no_film or a.variant == "no_film"
+        a.no_ordinal = a.no_ordinal or a.variant == "no_ordinal"
+        a.no_landmark = a.no_landmark or a.variant == "no_landmark"
+    return a
 
 
 def cosine(base, t, T, warm=0):

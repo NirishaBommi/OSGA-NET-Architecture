@@ -176,12 +176,17 @@ class EvaluationService:
                 "note": f"Error reading evaluation metrics: {str(e)}"
             }
 
+    def _resolve_run_metrics(self, dir_name: str, split: str) -> Path | None:
+        for cand in (f"ablation_{dir_name}", dir_name):
+            p = self.runs_dir / cand / f"metrics_{split}.json"
+            if p.exists():
+                return p
+        return None
+
     def get_ablations(self, split: str = "val") -> dict[str, Any]:
         full_mae = None
-        # Check if full model exists
-        full_path = self.runs_dir / "osga_full" / f"metrics_{split}.json"
-        if not full_path.exists():
-            full_path = self.runs_dir / "osga" / f"metrics_{split}.json"
+        # Check fair-protocol ablation full model first, then fallback to osga_full / osga
+        full_path = self._resolve_run_metrics("osga_full", split) or (self.runs_dir / "osga" / f"metrics_{split}.json")
         if full_path.exists():
             try:
                 with open(full_path) as f:
@@ -190,8 +195,8 @@ class EvaluationService:
                 pass
 
         def parse_row(label: str, dir_name: str) -> dict[str, Any]:
-            p = self.runs_dir / dir_name / f"metrics_{split}.json"
-            if not p.exists():
+            p = self._resolve_run_metrics(dir_name, split)
+            if p is None:
                 return {
                     "label": label,
                     "key": dir_name,
@@ -209,7 +214,7 @@ class EvaluationService:
                     d = json.load(f)
                 ov = d.get("overall", {})
                 mae = ov.get("mae")
-                pct = round(((mae - full_mae) / full_mae) * 100.0, 2) if (mae and full_mae) else None
+                pct = round(((mae - full_mae) / full_mae) * 100.0, 2) if (mae is not None and full_mae) else None
                 return {
                     "label": label,
                     "key": dir_name,
@@ -237,6 +242,8 @@ class EvaluationService:
                 }
 
         ablations = [parse_row(label, dirname) for label, dirname in TABLE_V]
+        if self._resolve_run_metrics("osga_original", split) is not None:
+            ablations.append(parse_row("Full OSGA-Net (original 512px)", "osga_original"))
         baselines = [parse_row(label, dirname) for label, dirname in BASELINES]
         any_done = any(r["status"] == "completed" for r in ablations + baselines)
 

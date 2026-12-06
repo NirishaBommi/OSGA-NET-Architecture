@@ -11,16 +11,18 @@ import argparse, json, os, sys
 
 # paper row label  ->  run directory created by ablation.py
 TABLE_V = [("Full OSGA-Net", "osga_full"), ("− GAT", "no_gat"), ("− FiLM", "no_film"),
-           ("− Ordinal head", "no_ordinal"), ("− Landmark head", "no_landmark")]
+           ("− Ordinal head", "no_ordinal"), ("− Landmark head", "no_landmark"),
+           ("Full OSGA-Net (original 512px)", "osga_original")]
 BASELINES = [("ResNet-18 (image only)", "base_resnet18"), ("EffNetV2-S + concatenation", "base_effnet_concat"),
              ("EffNetV2-S + cross-attention", "base_effnet_xattn")]
 
 
 def load(root, name, split):
-    p = os.path.join(root, name, f"metrics_{split}.json")
-    if not os.path.exists(p):
-        return None
-    return json.load(open(p))
+    for cand in (f"ablation_{name}", name):
+        p = os.path.join(root, cand, f"metrics_{split}.json")
+        if os.path.exists(p):
+            return json.load(open(p))
+    return None
 
 
 def row(rep):
@@ -36,10 +38,14 @@ def row(rep):
 def collect(root, split):
     res = {"split": split, "ablation": {}, "baselines": {}}
     for label, d in TABLE_V:
-        res["ablation"][label] = row(load(root, d, split))
+        r = row(load(root, d, split))
+        if d == "osga_original" and r is None:
+            continue
+        res["ablation"][label] = r
     for label, d in BASELINES:
         res["baselines"][label] = row(load(root, d, split))
-    res["complete"] = all(v is not None for v in res["ablation"].values())
+    core_keys = ("Full OSGA-Net", "− GAT", "− FiLM", "− Ordinal head", "− Landmark head")
+    res["complete"] = all(res["ablation"].get(k) is not None for k in core_keys)
     return res
 
 

@@ -91,5 +91,8 @@ if (frontend_dist / "index.html").is_file():
         candidate = frontend_dist / full_path
         if full_path and candidate.is_file():
             return FileResponse(candidate)
-        return FileResponse(frontend_dist / "index.html")
+        return FileResponse(
+            frontend_dist / "index.html",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
 

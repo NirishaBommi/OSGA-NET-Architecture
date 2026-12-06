@@ -11,13 +11,18 @@ VARIANTS = {
 ap = argparse.ArgumentParser()
 ap.add_argument("--splits", required=True); ap.add_argument("--root", default="runs")
 ap.add_argument("--eval_split", default="val"); ap.add_argument("--only", nargs="*")
+ap.add_argument("--epochs1", type=int, default=10); ap.add_argument("--epochs2", type=int, default=30)
+ap.add_argument("--prefix", default="ablation_")
 a, extra = ap.parse_known_args()
 rows = []
 for name, flags in VARIANTS.items():
     if a.only and name not in a.only: continue
-    out = os.path.join(a.root, name)
+    is_ablation = name in ("osga_full", "no_gat", "no_film", "no_ordinal", "no_landmark")
+    out = os.path.join(a.root, f"{a.prefix}{name}" if is_ablation else name)
     resume = ["--resume"] if os.path.exists(os.path.join(out, "last.pt")) else []
-    subprocess.run([sys.executable, "train.py", "--splits", a.splits, "--out", out, *flags, *resume, *extra], check=True)
+    e1, e2 = (0, a.epochs1 + a.epochs2) if name == "no_landmark" else (a.epochs1, a.epochs2)
+    subprocess.run([sys.executable, "train.py", "--splits", a.splits, "--out", out,
+                    "--epochs1", str(e1), "--epochs2", str(e2), *flags, *resume, *extra], check=True)
     subprocess.run([sys.executable, "evaluate.py", "--ckpt", f"{out}/best.pt", "--splits", a.splits, "--split", a.eval_split], check=True)
     m = json.load(open(f"{out}/metrics_{a.eval_split}.json"))["overall"]
     rows.append((name, m["mae"], m["rmse"], m["acc_12mo"]))

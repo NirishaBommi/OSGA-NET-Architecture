@@ -260,7 +260,7 @@ export const ResearchWorkstation: React.FC = () => {
   const isTrainingActive = trainState.startsWith("running");
 
   return (
-    <div className="flex min-h-screen bg-[#f7f9fd] text-[#202d48] font-sans antialiased">
+    <div className="flex flex-1 min-h-screen bg-[#f7f9fd] text-[#202d48] font-sans antialiased">
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -1210,8 +1210,8 @@ export const ResearchWorkstation: React.FC = () => {
                     onChange={(e) => setEvalSplit(e.target.value as any)}
                     className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#d8e0f2] bg-white text-[#55637e]"
                   >
-                    <option value="val">Validation Split (1,425 / Sample)</option>
-                    <option value="test">Held-Out Test Split (200 / Sample)</option>
+                    <option value="val">Validation Split (1,262)</option>
+                    <option value="test">Held-Out Test Split (1,135)</option>
                   </select>
                 </div>
               </div>
@@ -1276,47 +1276,59 @@ export const ResearchWorkstation: React.FC = () => {
                 {/* Ablations Table */}
                 <div className="bg-white p-6 rounded-2xl border border-[#e9edf5] shadow-xs">
                   <h3 className="font-bold text-sm text-[#1e293b] mb-1">Ablation Study (Table V)</h3>
-                  <p className="text-xs text-[#8c98ad] mb-4">Isolating each architectural component</p>
+                  <p className="text-xs text-[#8c98ad] mb-4">Isolating each architectural component & controlled baseline</p>
 
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="text-left text-[10px] font-bold text-[#8c98ad] uppercase border-b border-[#f0f2f8]">
-                        <th className="pb-2">Configuration</th>
-                        <th className="pb-2 text-right">MAE (mo)</th>
-                        <th className="pb-2 text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f7f9fd]">
-                      {[
-                        { name: "Full OSGA-Net", key: "osga_full" },
-                        { name: "− GAT (Averaged nodes)", key: "no_gat" },
-                        { name: "− FiLM (Concatenation)", key: "no_film" },
-                        { name: "− Ordinal Head (Scalar)", key: "no_ordinal" },
-                        { name: "− Landmark Head (Grid)", key: "no_landmark" },
-                      ].map((item, idx) => {
-                        const row = ablationsData?.ablations?.find((x: any) => x.key === item.key);
-                        return (
-                          <tr key={idx} className="hover:bg-[#fbfcfe]">
-                            <td className="py-2.5 font-bold text-[#2b3750]">{item.name}</td>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-left text-[10px] font-bold text-[#8c98ad] uppercase border-b border-[#f0f2f8]">
+                          <th className="pb-2">Configuration</th>
+                          <th className="pb-2 text-right">MAE</th>
+                          <th className="pb-2 text-right">RMSE</th>
+                          <th className="pb-2 text-right">vs Full</th>
+                          <th className="pb-2 text-right">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#f7f9fd]">
+                        {[
+                          ...(ablationsData?.ablations || [
+                            { label: "Full OSGA-Net", key: "osga_full", status: "not_run", mae: null, rmse: null, pct_change_vs_full: null },
+                            { label: "− GAT", key: "no_gat", status: "not_run", mae: null, rmse: null, pct_change_vs_full: null },
+                            { label: "− FiLM", key: "no_film", status: "not_run", mae: null, rmse: null, pct_change_vs_full: null },
+                            { label: "− Ordinal head", key: "no_ordinal", status: "not_run", mae: null, rmse: null, pct_change_vs_full: null },
+                            { label: "− Landmark head", key: "no_landmark", status: "not_run", mae: null, rmse: null, pct_change_vs_full: null },
+                          ]),
+                          ...((ablationsData?.baselines || []).filter((b: any) => b.key === "base_effnet_concat" || b.status === "completed")),
+                        ].map((row: any, idx: number) => (
+                          <tr key={row.key || idx} className="hover:bg-[#fbfcfe]">
+                            <td className="py-2.5 font-bold text-[#2b3750]">{row.label}</td>
                             <td className="py-2.5 text-right font-mono text-[#6378ec]">
-                              {row?.mae ? `${row.mae.toFixed(1)}m` : "—"}
+                              {row.mae !== null && row.mae !== undefined ? `${row.mae.toFixed(2)}m` : "—"}
+                            </td>
+                            <td className="py-2.5 text-right font-mono text-[#78879e]">
+                              {row.rmse !== null && row.rmse !== undefined ? `${row.rmse.toFixed(2)}m` : "—"}
+                            </td>
+                            <td className="py-2.5 text-right font-mono text-[#55637e]">
+                              {row.pct_change_vs_full !== null && row.pct_change_vs_full !== undefined
+                                ? `${row.pct_change_vs_full > 0 ? "+" : ""}${row.pct_change_vs_full.toFixed(1)}%`
+                                : "—"}
                             </td>
                             <td className="py-2.5 text-right">
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  row?.status === "completed"
+                                  row.status === "completed"
                                     ? "bg-[#e5f8f3] text-[#33ad91]"
                                     : "bg-[#fff4e8] text-[#db9a52]"
                                 }`}
                               >
-                                {row?.status === "completed" ? "Evaluated" : "Pending"}
+                                {row.status === "completed" ? "Evaluated" : "Pending"}
                               </span>
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
                 {/* Literature Table */}

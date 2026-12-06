@@ -26,6 +26,7 @@ osga_net/runs/osga/*.pt
 # ── Dataset images (download from Kaggle) ──
 osga_net/data/raw/
 osga_net/data/uploads/
+osga_net/backend/data/uploads/
 *.zip
 
 # ── SQLite database ──

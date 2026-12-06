@@ -13,6 +13,17 @@ NUM_BINS = 228                     # 1..228 months
 SOFTARGMAX_BETA = 30.0
 
 
+def _uniform_grid_coords() -> torch.Tensor:
+    """Fixed uniform 13-region normalized centers covering [0.2, 0.8]^2 (row counts 4-3-3-3)."""
+    rows = [
+        (0.20, [0.20, 0.40, 0.60, 0.80]),
+        (0.40, [0.25, 0.50, 0.75]),
+        (0.60, [0.25, 0.50, 0.75]),
+        (0.80, [0.25, 0.50, 0.75]),
+    ]
+    return torch.tensor([[x, y] for y, xs in rows for x in xs], dtype=torch.float32)
+
+
 def effnet_features(pretrained: bool) -> nn.Module:
     w = EfficientNet_V2_S_Weights.IMAGENET1K_V1 if pretrained else None
     return efficientnet_v2_s(weights=w).features          # 1280 x H/32 x W/32
@@ -59,10 +70,9 @@ class OSGANet(nn.Module):
                 nn.Conv2d(D, 256, 3, padding=1), nn.BatchNorm2d(256), nn.ReLU(True), nn.Upsample(scale_factor=2),
                 nn.Conv2d(256, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(True), nn.Upsample(scale_factor=2),
                 nn.Conv2d(128, NUM_NODES, 1))                       # heat size = input/8
-            self.coord_embed = nn.Linear(2, D)
-        else:                                                       # ablation: 13 learned queries
-            self.queries = nn.Parameter(torch.randn(NUM_NODES, D) * 0.02)
-            self.q_attn = nn.MultiheadAttention(D, 8, batch_first=True)
+        else:                                                       # ablation: fixed uniform 13-region grid
+            self.register_buffer("grid_coords", _uniform_grid_coords())
+        self.coord_embed = nn.Linear(2, D)
         # metadata encoder is shared by FiLM (full model) and by the "-FiLM" ablation, which injects the
         # SAME metadata by concatenation so the ablation isolates the fusion operator (paper Table V).
         self.meta_mlp = nn.Sequential(nn.Linear(3, 64), nn.ReLU(True), nn.Linear(64, 128), nn.ReLU(True))
@@ -77,10 +87,9 @@ class OSGANet(nn.Module):
             self.gat1 = GATLayer(D, gat_dim, heads)
             self.gat2 = GATLayer(gd, gat_dim, heads)
             self.register_buffer("adj", torch.from_numpy(build_adjacency()))
-        else:
-            self.node_mlp = nn.Sequential(nn.Linear(D, gd), nn.ReLU(True), nn.LayerNorm(gd))
-        self.readout = nn.Linear(gd, 1)
-        self.head = nn.Sequential(nn.Linear(gd, 512), nn.ReLU(True), nn.Dropout(dropout),
+            self.readout = nn.Linear(gd, 1)
+        head_in = gd if use_gat else D                              # no_gat pools 13x1280 -> 1280
+        self.head = nn.Sequential(nn.Linear(head_in, 512), nn.ReLU(True), nn.Dropout(dropout),
                                   nn.Linear(512, num_bins if ordinal else 1))
         self.register_buffer("bins", torch.arange(1, num_bins + 1, dtype=torch.float32))
 
@@ -105,24 +114,24 @@ class OSGANet(nn.Module):
         if self.use_landmark:
             heat = self.heat_head(feat)
             coords = self.soft_argmax(heat)
-            half = self.roi_frac * Wf
             c_roi = coords.detach() if self.detach_roi_coords else coords
-            cx, cy = c_roi[..., 0] * Wf, c_roi[..., 1] * Hf
-            bidx = torch.arange(B, device=feat.device, dtype=torch.float32).view(B, 1).expand(B, NUM_NODES)
-            boxes = torch.stack([bidx, cx - half, cy - half, cx + half, cy + half], -1).reshape(-1, 5)
-            r = roi_align(feat.float(), boxes, output_size=2, spatial_scale=1.0, sampling_ratio=2, aligned=True)
-            nodes = r.mean((2, 3)).view(B, NUM_NODES, D) + self.coord_embed(coords)
-            aux_boxes = None
-            if return_aux:
-                aux_boxes = torch.stack([
-                    (cx - half) / Wf, (cy - half) / Hf,
-                    (cx + half) / Wf, (cy + half) / Hf
-                ], -1)  # B, NUM_NODES, 4
-            return nodes, heat, coords, aux_boxes
-        tok = feat.flatten(2).transpose(1, 2)
-        q = self.queries.unsqueeze(0).expand(B, -1, -1)
-        nodes, _ = self.q_attn(q, tok, tok)
-        return nodes, None, None, None
+        else:
+            heat = None
+            coords = self.grid_coords.unsqueeze(0).expand(B, -1, -1)
+            c_roi = coords
+        half = self.roi_frac * Wf
+        cx, cy = c_roi[..., 0] * Wf, c_roi[..., 1] * Hf
+        bidx = torch.arange(B, device=feat.device, dtype=torch.float32).view(B, 1).expand(B, NUM_NODES)
+        boxes = torch.stack([bidx, cx - half, cy - half, cx + half, cy + half], -1).reshape(-1, 5)
+        r = roi_align(feat.float(), boxes, output_size=2, spatial_scale=1.0, sampling_ratio=2, aligned=True)
+        nodes = r.mean((2, 3)).view(B, NUM_NODES, D) + self.coord_embed(coords)
+        aux_boxes = None
+        if return_aux:
+            aux_boxes = torch.stack([
+                (cx - half) / Wf, (cy - half) / Hf,
+                (cx + half) / Wf, (cy + half) / Hf
+            ], -1)  # B, NUM_NODES, 4
+        return nodes, heat, coords, aux_boxes
 
     def forward(self, img, male, chron=None, chron_mask=None, return_aux: bool = False):
         feat = self.backbone(img)
@@ -155,10 +164,11 @@ class OSGANet(nn.Module):
             x, a2 = self.gat2(x, self.adj)
             if return_aux:
                 gat_attns = [a1, a2]
+            w = torch.softmax(self.readout(x), 1)
+            z = (w * x).sum(1)
         else:
-            x = self.node_mlp(nodes.float())
-        w = torch.softmax(self.readout(x), 1)
-        z = (w * x).sum(1)
+            z = nodes.float().mean(1)
+            w = torch.full((nodes.shape[0], nodes.shape[1], 1), 1.0 / nodes.shape[1], device=nodes.device)
         out = self.head(z)
         res = {"heat": heat, "coords": coords, "node_weights": w.squeeze(-1)}
         if return_aux:
