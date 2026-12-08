@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
-import { CheckCircle2, Database, Eye, Image as ImageIcon, RefreshCw, Search } from "lucide-react";
+import { Database, Eye, Image as ImageIcon, RefreshCw, Search } from "lucide-react";
 import {
   fetchDatasetSummary, fetchDatasetSamples, validateDataset, datasetImageUrl,
 } from "../../services/api";
@@ -192,16 +192,6 @@ export const DatasetExplorerPanel: React.FC<Props> = ({ onSelectForXai }) => {
               </ResponsiveContainer>
             </div>
           </div>
-          {checks.resolution_summary && (
-            <div className="mt-3 p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/60 text-[11px] space-y-1 text-[#55637e] dark:text-slate-300">
-              <div className="flex items-center gap-1.5 font-bold text-[#1a253c] dark:text-slate-100">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                PNG Resolution & Preprocessing
-              </div>
-              <div>Width: {checks.resolution_summary.min_width}–{checks.resolution_summary.max_width} px | Height: {checks.resolution_summary.min_height}–{checks.resolution_summary.max_height} px</div>
-              <div>Pipeline: Grayscale → CLAHE (2.0, 8×8) → Median Pad → Resize → ImageNet RGB</div>
-            </div>
-          )}
         </div>
       </div>
 

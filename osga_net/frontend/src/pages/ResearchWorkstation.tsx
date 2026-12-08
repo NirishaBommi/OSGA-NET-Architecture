@@ -458,10 +458,6 @@ export const ResearchWorkstation: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-900 dark:text-indigo-200">
-                  <strong>Implemented Shape Disclosure:</strong> Input tensors are <strong>[B, 3, 384, 384]</strong> (grayscale replicated 3×) and <code className="font-mono">heat_head</code> outputs <strong>[B, 13, 48, 48]</strong> heatmaps (2× bilinear upsampling ×2), whereas earlier paper Table X notes stated 1×384×384 and 13×12×12. GAT uses pure PyTorch over 20 anatomical edges.
-                </div>
-
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <div className="lg:col-span-6 space-y-2.5">
                     {(archData?.layers || []).map((layer, idx) => (
