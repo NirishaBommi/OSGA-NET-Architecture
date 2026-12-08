@@ -52,6 +52,10 @@ def test_dataset_explorer_and_fast_validation(client: TestClient):
     assert r_sum.status_code == 200
     s = r_sum.json()
     assert s["total_samples"] == 12611
+    assert s["raw_test_info"]["count"] == 200
+    assert s["raw_test_info"]["male_count"] == 100
+    assert s["raw_test_info"]["female_count"] == 100
+    assert s["raw_test_info"]["images_present"] == 200
     assert len(s.get("age_histogram", [])) > 0
 
     r_samp = client.get("/api/dataset/samples?split=test&sex=M&limit=5")

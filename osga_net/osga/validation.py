@@ -39,12 +39,18 @@ class DatasetValidator:
         self.raw_dir = Path(raw_data_dir) if raw_data_dir else None
 
     def _resolve_raw_dir(self) -> Path | None:
-        if self.raw_dir and self.raw_dir.is_dir():
-            return self.raw_dir
+        cands = []
+        if self.raw_dir:
+            cands.append(self.raw_dir)
         if self.splits_path:
-            cand = self.splits_path.parent / "raw"
-            if cand.is_dir():
-                return cand
+            cands.append(self.splits_path.parent / "raw")
+        cands.append(Path("data/raw"))
+        for c in cands:
+            if c.is_dir() and ((c / "boneage-test-dataset.csv").is_file() or (c / "boneage-training-dataset.csv").is_file()):
+                return c
+        for c in cands:
+            if c.is_dir():
+                return c
         return None
 
     def _load_df(self) -> pd.DataFrame:
@@ -213,13 +219,32 @@ class DatasetValidator:
 
         raw_dir = self._resolve_raw_dir()
         raw_test_csv = raw_dir / "boneage-test-dataset.csv" if raw_dir else None
-        raw_test_unlabeled_count = 0
+        raw_test_info = {"count": 0, "male_count": 0, "female_count": 0, "images_present": 0, "labeled": False}
         if raw_test_csv and raw_test_csv.is_file():
             try:
-                raw_test_unlabeled_count = int(len(pd.read_csv(raw_test_csv)))
+                tdf = pd.read_csv(raw_test_csv)
+                sex_col = "Sex" if "Sex" in tdf.columns else ("male" if "male" in tdf.columns else None)
+                if sex_col == "Sex":
+                    m_cnt = int((tdf["Sex"].astype(str).str.upper() == "M").sum())
+                    f_cnt = int((tdf["Sex"].astype(str).str.upper() == "F").sum())
+                elif sex_col == "male":
+                    m_cnt = int(tdf["male"].astype(int).sum())
+                    f_cnt = int(len(tdf) - m_cnt)
+                else:
+                    m_cnt, f_cnt = 0, 0
+                raw_test_img_dir = raw_dir / "boneage-test-dataset" if raw_dir else None
+                png_cnt = len(list(raw_test_img_dir.rglob("*.png"))) if raw_test_img_dir and raw_test_img_dir.is_dir() else 0
+                raw_test_info = {
+                    "count": int(len(tdf)),
+                    "male_count": m_cnt,
+                    "female_count": f_cnt,
+                    "images_present": int(png_cnt),
+                    "labeled": "boneage" in tdf.columns,
+                }
             except Exception:
                 pass
-        report["raw_unlabeled_test_count"] = raw_test_unlabeled_count
+        report["raw_unlabeled_test_count"] = raw_test_info["count"]
+        report["raw_test_info"] = raw_test_info
         if not has_chron:
             report["warnings"].append("Chronological age column absent in RSNA CSV; FiLM conditions on biological sex only (use_chron=False).")
 
@@ -253,6 +278,7 @@ class DatasetValidator:
             "split_protocol": val_result.get("split_protocol"),
             "paper_reference": val_result.get("paper_reference"),
             "raw_unlabeled_test_count": val_result.get("raw_unlabeled_test_count", 0),
+            "raw_test_info": val_result.get("raw_test_info"),
             "issues": val_result["issues"],
             "warnings": val_result["warnings"],
             "status": "ready" if val_result["valid"] else "has_integrity_issues",

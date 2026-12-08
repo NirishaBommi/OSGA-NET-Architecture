@@ -84,13 +84,36 @@ export const DatasetExplorerPanel: React.FC<Props> = ({ onSelectForXai }) => {
         </button>
       </div>
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      {/* KPI Row (Real Verified Counts from Active Manifest + On-Disk Kaggle Test) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         {[
-          { label: "Active Labeled Total", val: summary?.total_samples?.toLocaleString() ?? "—", sub: "Official Table II ref: 14,236" },
-          { label: "Training Split", val: summary?.splits?.train?.count?.toLocaleString() ?? "—", sub: `M: ${summary?.splits?.train?.male_count ?? 0} · F: ${summary?.splits?.train?.female_count ?? 0}` },
-          { label: "Validation Split", val: summary?.splits?.val?.count?.toLocaleString() ?? "—", sub: `M: ${summary?.splits?.val?.male_count ?? 0} · F: ${summary?.splits?.val?.female_count ?? 0}` },
-          { label: "Held-Out Dev Test", val: summary?.splits?.test?.count?.toLocaleString() ?? "—", sub: `M: ${summary?.splits?.test?.male_count ?? 0} · F: ${summary?.splits?.test?.female_count ?? 0}` },
+          {
+            label: "Active Labeled Total",
+            val: summary?.total_samples?.toLocaleString() ?? "—",
+            sub: summary?.raw_test_info?.count
+              ? `+ ${summary.raw_test_info.count.toLocaleString()} unlabeled test PNGs`
+              : "From splits.csv manifest",
+          },
+          {
+            label: "Training Split",
+            val: summary?.splits?.train?.count?.toLocaleString() ?? "—",
+            sub: `M: ${summary?.splits?.train?.male_count ?? 0} · F: ${summary?.splits?.train?.female_count ?? 0}`,
+          },
+          {
+            label: "Validation Split",
+            val: summary?.splits?.val?.count?.toLocaleString() ?? "—",
+            sub: `M: ${summary?.splits?.val?.male_count ?? 0} · F: ${summary?.splits?.val?.female_count ?? 0} · Table II ref: ${(summary?.paper_reference?.val?.total ?? 1425).toLocaleString()}`,
+          },
+          {
+            label: "Held-Out Dev Test",
+            val: summary?.splits?.test?.count?.toLocaleString() ?? "—",
+            sub: `M: ${summary?.splits?.test?.male_count ?? 0} · F: ${summary?.splits?.test?.female_count ?? 0}`,
+          },
+          {
+            label: "Kaggle Test (Unlabeled)",
+            val: (summary?.raw_test_info?.count ?? summary?.raw_unlabeled_test_count ?? 0).toLocaleString(),
+            sub: `M: ${summary?.raw_test_info?.male_count ?? 0} · F: ${summary?.raw_test_info?.female_count ?? 0} · ${summary?.raw_test_info?.images_present ?? 0} PNGs on disk`,
+          },
           {
             label: "Integrity Status",
             val: summary?.available ? "Verified" : "Issues",
@@ -104,6 +127,32 @@ export const DatasetExplorerPanel: React.FC<Props> = ({ onSelectForXai }) => {
           </div>
         ))}
       </div>
+
+      {/* Paper Table II Reference Breakdown */}
+      {summary?.paper_reference && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-[#e9edf5] dark:border-slate-800 shadow-xs">
+          <div className="text-[11px] font-bold text-[#8c98ad] uppercase tracking-wider mb-3">
+            Paper Table II Reference · Published RSNA Cohort ({summary.paper_reference.total?.total?.toLocaleString()} Total)
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/60">
+              <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Official Training</div>
+              <div className="text-base font-extrabold text-[#1a253c] dark:text-slate-100 mt-0.5">{summary.paper_reference.train?.total?.toLocaleString()}</div>
+              <div className="text-[11px] text-[#78859b]">M: {summary.paper_reference.train?.male?.toLocaleString()} (54.2%) · F: {summary.paper_reference.train?.female?.toLocaleString()} (45.8%) · On Disk (Labeled)</div>
+            </div>
+            <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/60">
+              <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Official Validation</div>
+              <div className="text-base font-extrabold text-[#1a253c] dark:text-slate-100 mt-0.5">{summary.paper_reference.val?.total?.toLocaleString()}</div>
+              <div className="text-[11px] text-[#78859b]">M: {summary.paper_reference.val?.male?.toLocaleString()} (54.2%) · F: {summary.paper_reference.val?.female?.toLocaleString()} (45.8%) · Absent on disk (active val uses {summary?.splits?.val?.count?.toLocaleString() ?? 1262})</div>
+            </div>
+            <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/60">
+              <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Official Kaggle Test</div>
+              <div className="text-base font-extrabold text-[#1a253c] dark:text-slate-100 mt-0.5">{summary.paper_reference.test?.total?.toLocaleString()}</div>
+              <div className="text-[11px] text-[#78859b]">M: {summary.paper_reference.test?.male?.toLocaleString()} (50.0%) · F: {summary.paper_reference.test?.female?.toLocaleString()} (50.0%) · On Disk ({summary?.raw_test_info?.images_present ?? 200} PNGs, Labels Absent)</div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Charts: Age Histogram + Split Sex Distribution */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
