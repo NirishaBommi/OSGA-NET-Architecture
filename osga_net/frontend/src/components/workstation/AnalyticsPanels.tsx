@@ -4,7 +4,7 @@ import {
   BarChart, Bar, ScatterChart, Scatter, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine,
 } from "recharts";
-import { AlertTriangle, CheckCircle2, Download, Play, Search } from "lucide-react";
+import { Download, Play, Search } from "lucide-react";
 import {
   fetchEvaluation, fetchEvaluationPredictions, runEvaluationNow, fetchAblations,
   fetchSubgroupAnalysis, fetchUncertaintyCalibration, fetchBaselinesComparison,
@@ -287,7 +287,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
           <div>
             <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Controlled Component Isolation</div>
             <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">Table V Ablation Study</h1>
-            <p className="text-xs text-[#8c98ad] mt-1">{abData?.split_protocol || "development split"} · Paired 384×384 budget (`10+30` / `0+40` epochs, `bs=8×4`).</p>
           </div>
           {splitBadge}
         </div>
@@ -371,7 +370,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
           <div>
             <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Demographic Stratification · {activeRunId}</div>
             <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">Subgroup Performance Analysis</h1>
-            <p className="text-xs text-[#8c98ad] mt-1">Sex & pubertal age boundaries (Female 11y = 132m, Male 13y = 156m) · {subData?.split_protocol}.</p>
           </div>
           {splitBadge}
         </div>
@@ -432,14 +430,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
             <p className="text-xs text-[#8c98ad] mt-1">{uncData?.split_protocol} · Central PMF prediction intervals across 50%, 80%, 90%, 95%.</p>
           </div>
           {splitBadge}
-        </div>
-
-        <div className={`p-4 rounded-2xl border text-xs flex items-start gap-3 ${ic.is_calibrated ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200"}`}>
-          {ic.is_calibrated ? <CheckCircle2 className="w-4 h-4 mt-0.5 text-emerald-600" /> : <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-600" />}
-          <div>
-            <div className="font-bold">{ic.available ? (ic.is_calibrated ? "Empirical Coverage Within ±5%" : "Intervals Uncalibrated / Miscalibrated") : "Uncertainty Not Available for Scalar Model"}</div>
-            <div>{ic.note || "Run evaluation to measure empirical prediction interval coverage."}</div>
-          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

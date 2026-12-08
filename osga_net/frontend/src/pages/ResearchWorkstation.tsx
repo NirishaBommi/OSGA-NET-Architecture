@@ -345,10 +345,6 @@ export const ResearchWorkstation: React.FC = () => {
                   <div>
                     <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net · RSNA Pediatric Bone Age Assessment</div>
                     <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-white mt-1">Dynamic Research Overview</h1>
-                    <p className="text-xs text-[#8c98ad] mt-1">
-                      Manifest total: <strong>{dsSummary?.total_samples?.toLocaleString() ?? "—"}</strong> labeled images
-                      ({dsSummary?.splits?.train?.count?.toLocaleString() ?? 0} train / {dsSummary?.splits?.val?.count?.toLocaleString() ?? 0} val / {dsSummary?.splits?.test?.count?.toLocaleString() ?? 0} test · Official Table II ref: 14,236 = 12,611 / 1,425 / 200).
-                    </p>
                   </div>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setActiveTab("analyze")} className="px-4 py-2 bg-[#6378ec] hover:bg-[#5267dc] text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
