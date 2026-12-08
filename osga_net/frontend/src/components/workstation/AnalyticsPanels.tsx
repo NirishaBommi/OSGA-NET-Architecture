@@ -427,7 +427,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
           <div>
             <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Ordinal Dispersion · {activeRunId}</div>
             <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">Uncertainty Calibration & Coverage</h1>
-            <p className="text-xs text-[#8c98ad] mt-1">{uncData?.split_protocol} · Central PMF prediction intervals across 50%, 80%, 90%, 95%.</p>
           </div>
           {splitBadge}
         </div>

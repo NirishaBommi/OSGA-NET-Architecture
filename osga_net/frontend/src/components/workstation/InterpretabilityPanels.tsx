@@ -136,11 +136,6 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
           <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">
             {mode === "landmarks" ? "13 Ossification Landmark Heatmaps" : "Anatomical Graph Attention & FiLM"}
           </h1>
-          <p className="text-xs text-[#8c98ad] mt-1">
-            {mode === "landmarks"
-              ? `Real soft-argmax localization (${lmData?.heatmap_shape?.join("×") || "13×48×48"}) from checkpoint ${activeRunId}. Pseudo-landmarks come strictly from Otsu bounding-box heuristics.`
-              : `Real 2-layer × 4-head GAT attention coefficients extracted from ${activeRunId} forward pass over 20 anatomical edges.`}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">

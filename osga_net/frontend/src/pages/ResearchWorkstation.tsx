@@ -287,9 +287,6 @@ export const ResearchWorkstation: React.FC = () => {
               <button type="button" onClick={() => setSidebarOpen(true)} className="md:hidden p-2 -ml-1 rounded-lg">
                 <Menu className="w-5 h-5" />
               </button>
-              <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10px] font-bold text-amber-800 dark:text-amber-300 truncate">
-                {dsSummary?.split_protocol || "Development Split (10,214 / 1,262 / 1,135)"}
-              </span>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -527,7 +524,6 @@ export const ResearchWorkstation: React.FC = () => {
                   <div>
                     <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Real Model Inference</div>
                     <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-white mt-1">Interactive Bone Age Prediction</h1>
-                    <p className="text-xs text-[#8c98ad] mt-1">Research Decision Support Only — Not validated as an autonomous clinical diagnosis.</p>
                   </div>
                   <div className="flex rounded-xl border border-[#e2e8f0] dark:border-slate-700 p-1 bg-white dark:bg-slate-900 text-xs">
                     <button type="button" onClick={() => setInputMode("upload")} className={`px-3 py-1 rounded-lg font-bold ${inputMode === "upload" ? "bg-[#6378ec] text-white" : "text-[#78859b]"}`}>Upload X-ray</button>
