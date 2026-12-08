@@ -1,0 +1,49 @@
+{
+  "uncertainty_threshold_p90": 12.081467056274414,
+  "interval_calibration": {
+    "available": true,
+    "method": "ordinal_pmf_quantiles",
+    "mean_calibration_error": 0.0722,
+    "is_calibrated": false,
+    "levels": [
+      {
+        "expected_coverage": 0.5,
+        "expected_pct": 50.0,
+        "observed_coverage": 0.6307,
+        "observed_pct": 63.07,
+        "calibration_error": 0.1307,
+        "signed_coverage_gap": 0.1307,
+        "mean_interval_width_months": 13.03
+      },
+      {
+        "expected_coverage": 0.8,
+        "expected_pct": 80.0,
+        "observed_coverage": 0.8827,
+        "observed_pct": 88.27,
+        "calibration_error": 0.0827,
+        "signed_coverage_gap": 0.0827,
+        "mean_interval_width_months": 25.27
+      },
+      {
+        "expected_coverage": 0.9,
+        "expected_pct": 90.0,
+        "observed_coverage": 0.9469,
+        "observed_pct": 94.69,
+        "calibration_error": 0.0469,
+        "signed_coverage_gap": 0.0469,
+        "mean_interval_width_months": 33.04
+      },
+      {
+        "expected_coverage": 0.95,
+        "expected_pct": 95.0,
+        "observed_coverage": 0.9786,
+        "observed_pct": 97.86,
+        "calibration_error": 0.0286,
+        "signed_coverage_gap": 0.0286,
+        "mean_interval_width_months": 40.23
+      }
+    ],
+    "note": "Empirical central PMF coverage measured across 50%, 80%, 90%, 95% (mean abs calibration error = 0.072). Intervals show miscalibration (>5% mean gap); uncertainty should not be treated as strictly calibrated without post-hoc validation scaling."
+  },
+  "split_protocol": "development split - not comparable to Table II"
+}

@@ -15,7 +15,7 @@ const BASE_URL = "/api";
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE_URL}${endpoint}`, {
     ...options,
-    credentials: "include", // send and receive HTTP-only cookies
+    credentials: "include",
     headers: {
       Accept: "application/json",
       ...options.headers,
@@ -28,7 +28,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       const errJson = await res.json();
       if (errJson.detail) errorDetail = errJson.detail;
     } catch {
-      // fallback to status text
+      // fallback
     }
     throw new Error(errorDetail);
   }
@@ -57,9 +57,7 @@ export async function register(data: { username: string; email: string; password
 }
 
 export async function logout(): Promise<{ message: string }> {
-  return request<{ message: string }>("/auth/logout", {
-    method: "POST",
-  });
+  return request<{ message: string }>("/auth/logout", { method: "POST" });
 }
 
 export async function fetchCurrentUser(): Promise<User | null> {
@@ -70,13 +68,27 @@ export async function fetchCurrentUser(): Promise<User | null> {
   }
 }
 
-// Model Information
+// Model & Interpretability
 export async function fetchModelStatus(): Promise<ModelStatus> {
   return request<ModelStatus>("/model/status");
 }
 
-export async function fetchModelArchitecture(): Promise<ModelArchitecture> {
-  return request<ModelArchitecture>("/model/architecture");
+export async function fetchModelArchitecture(): Promise<ModelArchitecture & { total_params?: number }> {
+  return request<ModelArchitecture & { total_params?: number }>("/model/architecture");
+}
+
+export async function fetchLandmarksInspection(imageId: string, run?: string, sex?: string): Promise<any> {
+  const qs = new URLSearchParams();
+  if (run) qs.set("run", run);
+  if (sex) qs.set("sex", sex);
+  return request<any>(`/landmarks/${encodeURIComponent(imageId)}?${qs.toString()}`);
+}
+
+export async function fetchGraphAttention(imageId: string, run?: string, sex?: string): Promise<any> {
+  const qs = new URLSearchParams();
+  if (run) qs.set("run", run);
+  if (sex) qs.set("sex", sex);
+  return request<any>(`/graph-attention/${encodeURIComponent(imageId)}?${qs.toString()}`);
 }
 
 // Assessments
@@ -105,22 +117,15 @@ export async function createAssessment(data: {
 export async function uploadAssessmentImage(id: string, file: File): Promise<Assessment> {
   const formData = new FormData();
   formData.append("file", file);
-  return request<Assessment>(`/assessments/${id}/image`, {
-    method: "POST",
-    body: formData,
-  });
+  return request<Assessment>(`/assessments/${id}/image`, { method: "POST", body: formData });
 }
 
 export async function runInference(id: string): Promise<{ status: string; assessment_id: string; result_id: number }> {
-  return request(`/assessments/${id}/infer`, {
-    method: "POST",
-  });
+  return request(`/assessments/${id}/infer`, { method: "POST" });
 }
 
 export async function runDemoInference(id: string): Promise<{ status: string; assessment_id: string; result_id: number; result_source: string }> {
-  return request(`/assessments/${id}/demo-infer`, {
-    method: "POST",
-  });
+  return request(`/assessments/${id}/demo-infer`, { method: "POST" });
 }
 
 export async function fetchAssessmentResults(id: string): Promise<PredictionResult> {
@@ -128,9 +133,7 @@ export async function fetchAssessmentResults(id: string): Promise<PredictionResu
 }
 
 export async function deleteAssessment(id: string): Promise<void> {
-  return request<void>(`/assessments/${id}`, {
-    method: "DELETE",
-  });
+  return request<void>(`/assessments/${id}`, { method: "DELETE" });
 }
 
 export async function directAssess(data: {
@@ -148,55 +151,124 @@ export async function directAssess(data: {
   if (data.run_demo) {
     formData.append("run_demo", "true");
   }
-
   const res = await fetch(`${BASE_URL}/assessments/direct-assess`, {
     method: "POST",
     credentials: "include",
     body: formData,
   });
-
   if (!res.ok) {
     let errDetail = `Direct assessment failed (${res.status})`;
     try {
       const j = await res.json();
       if (j.detail) errDetail = j.detail;
-    } catch {
-      // fallback
-    }
+    } catch {}
     throw new Error(errDetail);
   }
   return res.json();
 }
 
-// Research & Benchmarks
-export async function fetchEvaluation(split: string = "val"): Promise<EvaluationResponse> {
-  return request<EvaluationResponse>(`/research/evaluation?split=${split}`);
+export async function runDirectPredict(data: {
+  file?: File | null;
+  sample_id?: string | null;
+  sex: "male" | "female";
+  chronological_age?: number | null;
+  run_id?: string | null;
+  ckpt_path?: string | null;
+}): Promise<PredictionResult> {
+  const formData = new FormData();
+  if (data.file) formData.append("file", data.file);
+  if (data.sample_id) formData.append("sample_id", data.sample_id);
+  formData.append("sex", data.sex);
+  if (data.chronological_age !== undefined && data.chronological_age !== null) {
+    formData.append("chronological_age", String(data.chronological_age));
+  }
+  if (data.run_id) formData.append("run_id", data.run_id);
+  if (data.ckpt_path) formData.append("ckpt_path", data.ckpt_path);
+
+  const res = await fetch(`${BASE_URL}/predict`, {
+    method: "POST",
+    credentials: "include",
+    body: formData,
+  });
+  if (!res.ok) {
+    let errDetail = `Prediction failed (${res.status})`;
+    try {
+      const j = await res.json();
+      if (j.detail) errDetail = j.detail;
+    } catch {}
+    throw new Error(errDetail);
+  }
+  return res.json();
 }
 
-export async function fetchAblations(split: string = "val"): Promise<AblationsResponse> {
-  return request<AblationsResponse>(`/research/ablations?split=${split}`);
+export async function fetchPredictHistory(limit: number = 25): Promise<any> {
+  return request<any>(`/predict/history?limit=${limit}`);
 }
 
-export async function fetchLiterature(): Promise<LiteratureResponse> {
-  return request<LiteratureResponse>("/research/literature");
+// Overview, Dataset & Samples
+export async function fetchDashboardOverview(run?: string): Promise<any> {
+  const q = run ? `?run=${encodeURIComponent(run)}` : "";
+  return request<any>(`/dashboard/overview${q}`);
 }
 
-// Dataset
 export async function fetchDatasetSummary(): Promise<any> {
   return request<any>("/dataset/summary");
 }
 
-// Training Engine
+export async function validateDataset(deep: boolean = false): Promise<any> {
+  return request<any>(`/dataset/validate?deep=${deep}`);
+}
+
+export async function fetchDatasetSamples(params: {
+  split?: string;
+  sex?: string;
+  search?: string;
+  age_min?: number;
+  age_max?: number;
+  page?: number;
+  limit?: number;
+}): Promise<any> {
+  const qs = new URLSearchParams();
+  if (params.split) qs.set("split", params.split);
+  if (params.sex) qs.set("sex", params.sex);
+  if (params.search) qs.set("search", params.search);
+  if (params.age_min !== undefined) qs.set("age_min", String(params.age_min));
+  if (params.age_max !== undefined) qs.set("age_max", String(params.age_max));
+  qs.set("page", String(params.page ?? 1));
+  qs.set("limit", String(params.limit ?? 24));
+  return request<any>(`/dataset/samples?${qs.toString()}`);
+}
+
+export function datasetImageUrl(imageId: string, mode: "raw" | "clahe" = "raw", size: number = 384): string {
+  return `${BASE_URL}/dataset/image/${encodeURIComponent(imageId)}?mode=${mode}&size=${size}`;
+}
+
+// Training, Checkpoints & Experiments
 export async function fetchTrainingStatus(): Promise<any> {
   return request<any>("/training/status");
 }
 
-export async function fetchTrainingHistory(): Promise<any> {
-  return request<any>("/training/history");
+export async function fetchTrainingHistory(run?: string): Promise<any> {
+  const q = run ? `?run=${encodeURIComponent(run)}` : "";
+  return request<any>(`/training/history${q}`);
+}
+
+export async function fetchTrainingLogs(run?: string, tail: number = 200): Promise<any> {
+  const qs = new URLSearchParams({ tail: String(tail) });
+  if (run) qs.set("run", run);
+  return request<any>(`/training/logs?${qs.toString()}`);
 }
 
 export async function fetchCheckpoints(): Promise<any> {
-  return request<any>("/training/checkpoints");
+  return request<any>("/checkpoints");
+}
+
+export async function loadCheckpointPath(path: string): Promise<any> {
+  return request<any>(`/checkpoints/load?path=${encodeURIComponent(path)}`, { method: "POST" });
+}
+
+export async function fetchExperiments(): Promise<any> {
+  return request<any>("/experiments");
 }
 
 export async function startTraining(config?: any): Promise<any> {
@@ -207,21 +279,97 @@ export async function startTraining(config?: any): Promise<any> {
   });
 }
 
+export async function startStage1Training(config: any): Promise<any> {
+  return request<any>("/training/stage1/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config || {}),
+  });
+}
+
+export async function startStage2Training(config: any): Promise<any> {
+  return request<any>("/training/stage2/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config || {}),
+  });
+}
+
 export async function pauseTraining(): Promise<any> {
   return request<any>("/training/pause", { method: "POST" });
 }
 
-export async function resumeTraining(): Promise<any> {
-  return request<any>("/training/resume", { method: "POST" });
+export async function resumeTraining(run?: string): Promise<any> {
+  const q = run ? `?run=${encodeURIComponent(run)}` : "";
+  return request<any>(`/training/resume${q}`, { method: "POST" });
 }
 
 export async function stopTraining(): Promise<any> {
   return request<any>("/training/stop", { method: "POST" });
 }
 
-// Evaluation & System
-export async function fetchEvaluationPredictions(split: string = "val"): Promise<any> {
-  return request<any>(`/evaluation/predictions?split=${split}`);
+// Research, Evaluation, Subgroups, Calibration, Baselines, Bootstrap & Exports
+export async function fetchEvaluation(split: string = "val", run?: string): Promise<EvaluationResponse> {
+  const qs = new URLSearchParams({ split });
+  if (run) qs.set("run", run);
+  return request<EvaluationResponse>(`/research/evaluation?${qs.toString()}`);
+}
+
+export async function fetchAblations(split: string = "val"): Promise<AblationsResponse> {
+  return request<AblationsResponse>(`/research/ablations?split=${split}`);
+}
+
+export async function fetchLiterature(): Promise<LiteratureResponse> {
+  return request<LiteratureResponse>("/research/literature");
+}
+
+export async function fetchEvaluationPredictions(split: string = "val", run?: string): Promise<any> {
+  const qs = new URLSearchParams({ split });
+  if (run) qs.set("run", run);
+  return request<any>(`/evaluation/predictions?${qs.toString()}`);
+}
+
+export async function runEvaluationNow(run_id: string, split: string): Promise<any> {
+  return request<any>("/evaluation/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ run_id, split }),
+  });
+}
+
+export async function fetchSubgroupAnalysis(split: string = "test", run?: string): Promise<any> {
+  const qs = new URLSearchParams({ split });
+  if (run) qs.set("run", run);
+  return request<any>(`/subgroup/analysis?${qs.toString()}`);
+}
+
+export async function fetchUncertaintyCalibration(split: string = "test", run?: string): Promise<any> {
+  const qs = new URLSearchParams({ split });
+  if (run) qs.set("run", run);
+  return request<any>(`/uncertainty/calibration?${qs.toString()}`);
+}
+
+export async function fetchBaselinesComparison(split: string = "test"): Promise<any> {
+  return request<any>(`/baselines/comparison?split=${split}`);
+}
+
+export async function runPairedBootstrap(payload: {
+  run_a: string;
+  run_b: string;
+  split: string;
+  n_resamples: number;
+  seed?: number;
+}): Promise<any> {
+  return request<any>("/statistics/bootstrap", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchPaperExport(run: string = "ablation_osga_full", split: string = "test", regenerate: boolean = false): Promise<any> {
+  const qs = new URLSearchParams({ run, split, regenerate: String(regenerate) });
+  return request<any>(`/export/paper-results?${qs.toString()}`);
 }
 
 export async function fetchSystemResources(): Promise<any> {

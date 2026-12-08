@@ -1,0 +1,5 @@
+Split,Active Manifest Total,Active Male,Active Female,Official Table II Total,Official Male,Official Female,Protocol
+Train,10214,5534 (54.2%),4680 (45.8%),12611,6833,5778,development split - not comparable to Table II
+Val,1262,684 (54.2%),578 (45.8%),1425,773,652,development split - not comparable to Table II
+Test,1135,615 (54.2%),520 (45.8%),200,100,100,development split - not comparable to Table II
+Total,12611,6833,5778,14236,7706,6530,development split - not comparable to Table II

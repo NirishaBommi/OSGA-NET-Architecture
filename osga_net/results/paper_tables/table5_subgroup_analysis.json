@@ -1,0 +1,62 @@
+[
+  {
+    "Subgroup": "Male",
+    "n": 615,
+    "MAE (mo.)": 5.925,
+    "RMSE (mo.)": 8.422,
+    "Acc \u22646m (%)": 64.23,
+    "Acc \u226412m (%)": 88.29,
+    "Mean Error (mo.)": 0.046,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Subgroup": "Female",
+    "n": 520,
+    "MAE (mo.)": 6.958,
+    "RMSE (mo.)": 9.178,
+    "Acc \u22646m (%)": 52.31,
+    "Acc \u226412m (%)": 83.46,
+    "Mean Error (mo.)": -1.25,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Subgroup": "Younger female (\u226411y)",
+    "n": 350,
+    "MAE (mo.)": 7.211,
+    "RMSE (mo.)": 9.447,
+    "Acc \u22646m (%)": 49.43,
+    "Acc \u226412m (%)": 83.14,
+    "Mean Error (mo.)": 0.03,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Subgroup": "Older female (>11y)",
+    "n": 170,
+    "MAE (mo.)": 6.438,
+    "RMSE (mo.)": 8.599,
+    "Acc \u22646m (%)": 58.24,
+    "Acc \u226412m (%)": 84.12,
+    "Mean Error (mo.)": -3.883,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Subgroup": "Younger male (\u226413y)",
+    "n": 418,
+    "MAE (mo.)": 6.832,
+    "RMSE (mo.)": 9.433,
+    "Acc \u22646m (%)": 56.22,
+    "Acc \u226412m (%)": 84.69,
+    "Mean Error (mo.)": 0.771,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Subgroup": "Older male (>13y)",
+    "n": 197,
+    "MAE (mo.)": 4.001,
+    "RMSE (mo.)": 5.713,
+    "Acc \u22646m (%)": 81.22,
+    "Acc \u226412m (%)": 95.94,
+    "Mean Error (mo.)": -1.493,
+    "Protocol": "development split - not comparable to Table II"
+  }
+]

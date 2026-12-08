@@ -58,7 +58,9 @@ export interface ModelArchitecture {
     description: string;
     source_file: string;
     equation: string;
+    params?: number;
   }>;
+  total_params?: number;
 }
 
 export interface Assessment {
@@ -152,25 +154,28 @@ export interface PredictionResult {
 
 export interface EvaluationResponse {
   available: boolean;
+  run_id?: string | null;
   split: string | null;
+  split_protocol?: string | null;
   overall: {
     n: number;
     mae: number;
     rmse: number;
     acc_6mo: number;
     acc_12mo: number;
+    pearson_r?: number | null;
+    mean_error?: number;
+    median_ae?: number;
+    error_sd?: number;
     mae_ci95?: [number, number];
   } | null;
-  stratified: {
-    female?: { n: number; mae: number; rmse: number; acc_6mo: number; acc_12mo: number };
-    male?: { n: number; mae: number; rmse: number; acc_6mo: number; acc_12mo: number };
-    younger_band?: { n: number; mae: number; rmse: number; acc_6mo: number; acc_12mo: number };
-    older_band?: { n: number; mae: number; rmse: number; acc_6mo: number; acc_12mo: number };
-  } | null;
+  stratified: Record<string, { n: number; mae: number; rmse: number; acc_6mo: number; acc_12mo: number; mean_error?: number }> | null;
   calibration: {
     pearson_std_vs_abs_err: number | null;
-    reliability: Array<{ bin_min: number; bin_max: number; mean_pred_std: number; mean_abs_err: number; count: number }>;
+    pearson_var_vs_abs_err?: number | null;
+    reliability: Array<{ bin?: number; bin_min?: number; bin_max?: number; mean_std?: number; mean_pred_std?: number; mean_abs_err: number; n?: number; count?: number }>;
   } | null;
+  interval_calibration?: any;
   predictions_count: number;
   checkpoint_present?: boolean;
   is_placeholder?: boolean;
@@ -193,6 +198,7 @@ export interface AblationRow {
 export interface AblationsResponse {
   available: boolean;
   split: string | null;
+  split_protocol?: string | null;
   ablations: AblationRow[];
   baselines: AblationRow[];
   note: string;

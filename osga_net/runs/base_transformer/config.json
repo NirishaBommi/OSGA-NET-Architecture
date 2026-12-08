@@ -1,0 +1,31 @@
+{
+  "model": "transformer",
+  "variant": "transformer",
+  "backbone": "EfficientNetV2-S",
+  "img_size": 384,
+  "batch_size": 8,
+  "accum_steps": 4,
+  "effective_batch_size": 32,
+  "optimizer": "AdamW",
+  "lr_schedule": "cosine",
+  "lr": 0.00015,
+  "backbone_lr_mult": 1.0,
+  "weight_decay": 0.0001,
+  "epochs1": 0,
+  "epochs2": 10,
+  "gat_layers": 0,
+  "gat_heads": 0,
+  "num_bins": 1,
+  "heatmap_loss_weight": 0.0,
+  "sigma": 6.0,
+  "patience": 10,
+  "amp": true,
+  "seed": 42,
+  "landmark_source": "none",
+  "split_protocol": "development split - not comparable to Table II",
+  "split_counts": {
+    "train": 10214,
+    "val": 1262
+  },
+  "heatmap_resolution": null
+}

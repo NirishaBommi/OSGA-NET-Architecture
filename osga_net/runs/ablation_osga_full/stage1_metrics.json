@@ -1,0 +1,10 @@
+{
+  "stage": 1,
+  "epochs_completed": 10,
+  "last_epoch": {
+    "epoch": 10,
+    "stage": 1,
+    "train_loss": 0.0011100483360133924,
+    "sec": 308.9
+  }
+}

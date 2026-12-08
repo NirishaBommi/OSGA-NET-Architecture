@@ -1,0 +1,8 @@
+Comparison,Baseline Dir,Status,N,OSGA MAE,Baseline MAE,MAE Diff (OSGA - Base),95% CI Low,95% CI High,CI95 Text,Significant (Excludes 0)
+ablation_osga_full vs ResNet-18 (image only),base_resnet18,Evaluated,1135,6.399,9.075,-2.677,-3.068,-2.28,"[-3.068, -2.280]",True
+ablation_osga_full vs ResNet-50 (image only),base_resnet50,Evaluated,1135,6.399,8.43,-2.031,-2.432,-1.611,"[-2.432, -1.611]",True
+ablation_osga_full vs EffNetV2-S + concatenation,base_effnet_concat,Evaluated,1135,6.399,6.567,-0.169,-0.405,0.075,"[-0.405, 0.075]",False
+ablation_osga_full vs EffNetV2-S + cross-attention,base_effnet_xattn,Evaluated,1135,6.399,6.519,-0.121,-0.34,0.112,"[-0.340, 0.112]",False
+ablation_osga_full vs Attention-Guided CNN,base_attn_cnn,Evaluated,1135,6.399,6.491,-0.092,-0.316,0.126,"[-0.316, 0.126]",False
+ablation_osga_full vs Two-Stage Transformer,base_transformer,Evaluated,1135,6.399,6.316,0.082,-0.126,0.294,"[-0.126, 0.294]",False
+ablation_osga_full vs Ensemble,base_ensemble,Evaluated,1135,6.399,6.059,0.34,0.206,0.472,"[0.206, 0.472]",True

@@ -189,10 +189,24 @@ class OSGANet(nn.Module):
 
 
 def build_model(name: str, **kw) -> nn.Module:
-    from .baselines import ResNet18Reg, EffNetConcat, EffNetXAttn
+    from .baselines import (
+        ResNet18Reg,
+        ResNet50Reg,
+        EffNetConcat,
+        EffNetXAttn,
+        AttnGuidedCNN,
+        TwoStageTransformer,
+    )
     if name == "osga":
         return OSGANet(**kw)
-    table = {"resnet18": ResNet18Reg, "effnet_concat": EffNetConcat, "effnet_xattn": EffNetXAttn}
+    table = {
+        "resnet18": ResNet18Reg,
+        "resnet50": ResNet50Reg,
+        "effnet_concat": EffNetConcat,
+        "effnet_xattn": EffNetXAttn,
+        "attn_cnn": AttnGuidedCNN,
+        "transformer": TwoStageTransformer,
+    }
     if name not in table:
         raise ValueError(f"unknown model {name}; choose osga|{'|'.join(table)}")
     return table[name](pretrained=kw.get("pretrained", True))

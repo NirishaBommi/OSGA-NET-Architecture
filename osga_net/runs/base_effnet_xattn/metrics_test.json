@@ -1,0 +1,132 @@
+{
+  "overall": {
+    "n": 1135,
+    "mae": 6.519252104906259,
+    "rmse": 8.79863857355239,
+    "acc_6mo": 58.854625550660785,
+    "acc_12mo": 85.81497797356829,
+    "pearson_r": 0.9775468113969055,
+    "mean_error": -1.0754330706491344,
+    "median_ae": 4.846649169921875,
+    "error_sd": 5.908924837961587,
+    "signed_error_sd": 8.732667659916885,
+    "mae_ci95": [
+      6.211176835786929,
+      6.875977634312298
+    ]
+  },
+  "stratified": {
+    "female": {
+      "n": 520,
+      "mae": 7.0902129833514875,
+      "rmse": 9.315205077568686,
+      "acc_6mo": 53.84615384615385,
+      "acc_12mo": 83.07692307692308,
+      "pearson_r": 0.9709852876636288,
+      "mean_error": -1.8369164100060096,
+      "median_ae": 5.504245758056641,
+      "error_sd": 6.041682339206144,
+      "signed_error_sd": 9.132293454538791
+    },
+    "male": {
+      "n": 615,
+      "mae": 6.036488435326553,
+      "rmse": 8.336931501336977,
+      "acc_6mo": 63.08943089430894,
+      "acc_12mo": 88.13008130081302,
+      "pearson_r": 0.9803919011814316,
+      "mean_error": -0.4315772389977928,
+      "median_ae": 4.515815734863281,
+      "error_sd": 5.750237754054487,
+      "signed_error_sd": 8.32575329593448
+    },
+    "younger_band": {
+      "n": 768,
+      "mae": 7.05908764898777,
+      "rmse": 9.394349086539515,
+      "acc_6mo": 54.427083333333336,
+      "acc_12mo": 83.33333333333334,
+      "pearson_r": 0.9640748497123479,
+      "mean_error": -0.5493326932191849,
+      "median_ae": 5.416095733642578,
+      "error_sd": 6.198635037141172,
+      "signed_error_sd": 9.37827427365645
+    },
+    "older_band": {
+      "n": 367,
+      "mae": 5.389569004485003,
+      "rmse": 7.398411323959098,
+      "acc_6mo": 68.11989100817438,
+      "acc_12mo": 91.00817438692098,
+      "pearson_r": 0.9301930428012248,
+      "mean_error": -2.1763733700120804,
+      "median_ae": 4.111083984375,
+      "error_sd": 5.068435267849512,
+      "signed_error_sd": 7.071059968122777
+    },
+    "younger_female": {
+      "n": 350,
+      "mae": 7.3432930428641185,
+      "rmse": 9.63690735167155,
+      "acc_6mo": 52.0,
+      "acc_12mo": 81.71428571428572,
+      "pearson_r": 0.9451863436973816,
+      "mean_error": -1.1517842102050782,
+      "median_ae": 5.694103240966797,
+      "error_sd": 6.2406754915894,
+      "signed_error_sd": 9.567830288932983
+    },
+    "older_female": {
+      "n": 170,
+      "mae": 6.569165802001953,
+      "rmse": 8.615133597912092,
+      "acc_6mo": 57.647058823529406,
+      "acc_12mo": 85.88235294117646,
+      "pearson_r": 0.8876790224572143,
+      "mean_error": -3.2474827037138096,
+      "median_ae": 5.0904083251953125,
+      "error_sd": 5.573740895994517,
+      "signed_error_sd": 7.979622986015904
+    },
+    "younger_male": {
+      "n": 418,
+      "mae": 6.821116625407096,
+      "rmse": 9.186324897197867,
+      "acc_6mo": 56.45933014354066,
+      "acc_12mo": 84.688995215311,
+      "pearson_r": 0.9694700054316535,
+      "mean_error": -0.04488764311137952,
+      "median_ae": 5.1962432861328125,
+      "error_sd": 6.153123848865087,
+      "signed_error_sd": 9.186215228067178
+    },
+    "older_male": {
+      "n": 197,
+      "mae": 4.371642834038904,
+      "rmse": 6.1581534820642005,
+      "acc_6mo": 77.15736040609137,
+      "acc_12mo": 95.43147208121827,
+      "pearson_r": 0.9300923169579262,
+      "mean_error": -1.2520658231628727,
+      "median_ae": 3.5818939208984375,
+      "error_sd": 4.33723336243921,
+      "signed_error_sd": 6.029526140844479
+    }
+  },
+  "calibration": {
+    "pearson_std_vs_abs_err": null,
+    "pearson_var_vs_abs_err": null,
+    "reliability": []
+  },
+  "interval_calibration": {
+    "available": false,
+    "method": null,
+    "mean_calibration_error": null,
+    "is_calibrated": null,
+    "levels": [],
+    "note": "Ordinal probability distribution / uncertainty std unavailable for this model."
+  },
+  "split": "test",
+  "split_protocol": "development split - not comparable to Table II",
+  "checkpoint": "best.pt"
+}

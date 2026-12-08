@@ -1,0 +1,38 @@
+[
+  {
+    "expected_coverage": 0.5,
+    "expected_pct": 50.0,
+    "observed_coverage": 0.6661,
+    "observed_pct": 66.61,
+    "calibration_error": 0.1661,
+    "signed_coverage_gap": 0.1661,
+    "mean_interval_width_months": 12.83
+  },
+  {
+    "expected_coverage": 0.8,
+    "expected_pct": 80.0,
+    "observed_coverage": 0.8987,
+    "observed_pct": 89.87,
+    "calibration_error": 0.0987,
+    "signed_coverage_gap": 0.0987,
+    "mean_interval_width_months": 24.67
+  },
+  {
+    "expected_coverage": 0.9,
+    "expected_pct": 90.0,
+    "observed_coverage": 0.948,
+    "observed_pct": 94.8,
+    "calibration_error": 0.048,
+    "signed_coverage_gap": 0.048,
+    "mean_interval_width_months": 32.1
+  },
+  {
+    "expected_coverage": 0.95,
+    "expected_pct": 95.0,
+    "observed_coverage": 0.9736,
+    "observed_pct": 97.36,
+    "calibration_error": 0.0236,
+    "signed_coverage_gap": 0.0236,
+    "mean_interval_width_months": 38.87
+  }
+]

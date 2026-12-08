@@ -1,0 +1,52 @@
+[
+  {
+    "Parameter": "Backbone",
+    "Actual Run Value": "EfficientNetV2-S",
+    "Paper Specification": "EfficientNetV2-S (ImageNet)"
+  },
+  {
+    "Parameter": "Input / Feature / Heatmap Shapes",
+    "Actual Run Value": "3\u00d7384\u00d7384 / 1280\u00d712\u00d712 / 13\u00d748\u00d748",
+    "Paper Specification": "1\u00d7384\u00d7384 / 1280\u00d712\u00d712 / 13\u00d712\u00d712"
+  },
+  {
+    "Parameter": "Batch Size",
+    "Actual Run Value": "8 \u00d7 4 accum (eff. 32)",
+    "Paper Specification": "32"
+  },
+  {
+    "Parameter": "Optimizer & LR Schedule",
+    "Actual Run Value": "AdamW (lr=0.00015, wd=0.0001), Cosine",
+    "Paper Specification": "Adam, Cosine"
+  },
+  {
+    "Parameter": "Stage 1 Epochs (pretrain)",
+    "Actual Run Value": "10 (ran 10)",
+    "Paper Specification": "Up to 20"
+  },
+  {
+    "Parameter": "Stage 2 Epochs (joint)",
+    "Actual Run Value": "30 (ran 23)",
+    "Paper Specification": "Up to 50"
+  },
+  {
+    "Parameter": "GAT Architecture",
+    "Actual Run Value": "2 layers \u00d7 4 heads, 20 undirected edges (Pure PyTorch)",
+    "Paper Specification": "2 layers \u00d7 4 heads, 18-24 edges (PyG)"
+  },
+  {
+    "Parameter": "Ordinal Bins / Heatmap Weight \u03bb",
+    "Actual Run Value": "228 bins (1\u2013228 mo), \u03bb=0.3",
+    "Paper Specification": "228 bins, \u03bb=0.3"
+  },
+  {
+    "Parameter": "Landmark Prior & FiLM Metadata",
+    "Actual Run Value": "template (Otsu bbox), Sex only (use_chron=False)",
+    "Paper Specification": "Escobar prior, Sex + Chron Age"
+  },
+  {
+    "Parameter": "Evaluation Split Tag",
+    "Actual Run Value": "development split - not comparable to Table II",
+    "Paper Specification": "Official RSNA 12,611 / 1,425 / 200"
+  }
+]

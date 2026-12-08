@@ -5,10 +5,13 @@ from pydantic import BaseModel
 
 class EvaluationResponse(BaseModel):
     available: bool
+    run_id: str | None = None
     split: str | None
+    split_protocol: str | None = None
     overall: dict | None
     stratified: dict | None
     calibration: dict | None
+    interval_calibration: dict | None = None
     predictions_count: int
     checkpoint_present: bool = False
     is_placeholder: bool = False
@@ -18,11 +21,15 @@ class EvaluationResponse(BaseModel):
 class AblationRow(BaseModel):
     label: str
     key: str
+    run_id: str | None = None
     status: str  # "completed" | "not_run"
+    checkpoint_present: bool = False
+    duration_sec: float | None = None
     mae: float | None
     rmse: float | None
     acc6: float | None
     acc12: float | None
+    pearson_r: float | None = None
     n: int | None
     ci95: list[float] | None
     pct_change_vs_full: float | None
@@ -31,6 +38,7 @@ class AblationRow(BaseModel):
 class AblationsResponse(BaseModel):
     available: bool
     split: str | None
+    split_protocol: str | None = None
     ablations: list[AblationRow]
     baselines: list[AblationRow]
     note: str

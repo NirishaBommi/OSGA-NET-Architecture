@@ -1,0 +1,13 @@
+{
+  "run_id": "ablation_osga_full",
+  "epochs_completed": 10,
+  "val_mse_logged": false,
+  "last_epoch": {
+    "epoch": 10.0,
+    "stage": 1.0,
+    "train_loss": 0.0011100483360133924,
+    "sec": 308.9,
+    "val_mae": NaN,
+    "val_rmse": NaN
+  }
+}

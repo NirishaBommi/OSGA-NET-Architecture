@@ -1,0 +1,42 @@
+[
+  {
+    "Split": "Train",
+    "Active Manifest Total": 10214,
+    "Active Male": "5534 (54.2%)",
+    "Active Female": "4680 (45.8%)",
+    "Official Table II Total": 12611,
+    "Official Male": 6833,
+    "Official Female": 5778,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Split": "Val",
+    "Active Manifest Total": 1262,
+    "Active Male": "684 (54.2%)",
+    "Active Female": "578 (45.8%)",
+    "Official Table II Total": 1425,
+    "Official Male": 773,
+    "Official Female": 652,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Split": "Test",
+    "Active Manifest Total": 1135,
+    "Active Male": "615 (54.2%)",
+    "Active Female": "520 (45.8%)",
+    "Official Table II Total": 200,
+    "Official Male": 100,
+    "Official Female": 100,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Split": "Total",
+    "Active Manifest Total": 12611,
+    "Active Male": 6833,
+    "Active Female": 5778,
+    "Official Table II Total": 14236,
+    "Official Male": 7706,
+    "Official Female": 6530,
+    "Protocol": "development split - not comparable to Table II"
+  }
+]

@@ -1,0 +1,93 @@
+[
+  {
+    "Comparison": "ablation_osga_full vs ResNet-18 (image only)",
+    "Baseline Dir": "base_resnet18",
+    "Status": "Evaluated",
+    "N": 1135,
+    "OSGA MAE": 6.399,
+    "Baseline MAE": 9.075,
+    "MAE Diff (OSGA - Base)": -2.677,
+    "95% CI Low": -3.068,
+    "95% CI High": -2.28,
+    "CI95 Text": "[-3.068, -2.280]",
+    "Significant (Excludes 0)": true
+  },
+  {
+    "Comparison": "ablation_osga_full vs ResNet-50 (image only)",
+    "Baseline Dir": "base_resnet50",
+    "Status": "Evaluated",
+    "N": 1135,
+    "OSGA MAE": 6.399,
+    "Baseline MAE": 8.43,
+    "MAE Diff (OSGA - Base)": -2.031,
+    "95% CI Low": -2.432,
+    "95% CI High": -1.611,
+    "CI95 Text": "[-2.432, -1.611]",
+    "Significant (Excludes 0)": true
+  },
+  {
+    "Comparison": "ablation_osga_full vs EffNetV2-S + concatenation",
+    "Baseline Dir": "base_effnet_concat",
+    "Status": "Evaluated",
+    "N": 1135,
+    "OSGA MAE": 6.399,
+    "Baseline MAE": 6.567,
+    "MAE Diff (OSGA - Base)": -0.169,
+    "95% CI Low": -0.405,
+    "95% CI High": 0.075,
+    "CI95 Text": "[-0.405, 0.075]",
+    "Significant (Excludes 0)": false
+  },
+  {
+    "Comparison": "ablation_osga_full vs EffNetV2-S + cross-attention",
+    "Baseline Dir": "base_effnet_xattn",
+    "Status": "Evaluated",
+    "N": 1135,
+    "OSGA MAE": 6.399,
+    "Baseline MAE": 6.519,
+    "MAE Diff (OSGA - Base)": -0.121,
+    "95% CI Low": -0.34,
+    "95% CI High": 0.112,
+    "CI95 Text": "[-0.340, 0.112]",
+    "Significant (Excludes 0)": false
+  },
+  {
+    "Comparison": "ablation_osga_full vs Attention-Guided CNN",
+    "Baseline Dir": "base_attn_cnn",
+    "Status": "Evaluated",
+    "N": 1135,
+    "OSGA MAE": 6.399,
+    "Baseline MAE": 6.491,
+    "MAE Diff (OSGA - Base)": -0.092,
+    "95% CI Low": -0.316,
+    "95% CI High": 0.126,
+    "CI95 Text": "[-0.316, 0.126]",
+    "Significant (Excludes 0)": false
+  },
+  {
+    "Comparison": "ablation_osga_full vs Two-Stage Transformer",
+    "Baseline Dir": "base_transformer",
+    "Status": "Evaluated",
+    "N": 1135,
+    "OSGA MAE": 6.399,
+    "Baseline MAE": 6.316,
+    "MAE Diff (OSGA - Base)": 0.082,
+    "95% CI Low": -0.126,
+    "95% CI High": 0.294,
+    "CI95 Text": "[-0.126, 0.294]",
+    "Significant (Excludes 0)": false
+  },
+  {
+    "Comparison": "ablation_osga_full vs Ensemble",
+    "Baseline Dir": "base_ensemble",
+    "Status": "Evaluated",
+    "N": 1135,
+    "OSGA MAE": 6.399,
+    "Baseline MAE": 6.059,
+    "MAE Diff (OSGA - Base)": 0.34,
+    "95% CI Low": 0.206,
+    "95% CI High": 0.472,
+    "CI95 Text": "[0.206, 0.472]",
+    "Significant (Excludes 0)": true
+  }
+]

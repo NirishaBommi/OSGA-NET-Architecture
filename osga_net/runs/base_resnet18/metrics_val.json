@@ -1,0 +1,132 @@
+{
+  "overall": {
+    "n": 1262,
+    "mae": 9.23732090147475,
+    "rmse": 11.95089281350443,
+    "acc_6mo": 41.20443740095087,
+    "acc_12mo": 71.07765451664025,
+    "pearson_r": 0.9579110327095763,
+    "mean_error": 0.1955533579298887,
+    "median_ae": 7.292938232421875,
+    "error_sd": 7.582594648472879,
+    "signed_error_sd": 11.94929277924322,
+    "mae_ci95": [
+      8.84106478048769,
+      9.644722120584285
+    ]
+  },
+  "stratified": {
+    "female": {
+      "n": 578,
+      "mae": 9.672692770776452,
+      "rmse": 12.13335544171558,
+      "acc_6mo": 36.15916955017301,
+      "acc_12mo": 69.37716262975778,
+      "pearson_r": 0.9526502751931818,
+      "mean_error": 3.68255670672882,
+      "median_ae": 8.318416595458984,
+      "error_sd": 7.325116301955761,
+      "signed_error_sd": 11.56101597510944
+    },
+    "male": {
+      "n": 684,
+      "mae": 8.869418941743193,
+      "rmse": 11.794506304748532,
+      "acc_6mo": 45.46783625730994,
+      "acc_12mo": 72.51461988304094,
+      "pearson_r": 0.9638089808561578,
+      "mean_error": -2.7510664309674535,
+      "median_ae": 6.600944519042969,
+      "error_sd": 7.774560219626572,
+      "signed_error_sd": 11.46917662542333
+    },
+    "younger_band": {
+      "n": 855,
+      "mae": 9.840054597910385,
+      "rmse": 12.549263921209834,
+      "acc_6mo": 38.24561403508772,
+      "acc_12mo": 66.90058479532163,
+      "pearson_r": 0.9378485399058549,
+      "mean_error": 2.019962333099187,
+      "median_ae": 8.06683349609375,
+      "error_sd": 7.788282896397735,
+      "signed_error_sd": 12.385627845896197
+    },
+    "older_band": {
+      "n": 407,
+      "mae": 7.971135863507995,
+      "rmse": 10.584263912288673,
+      "acc_6mo": 47.420147420147416,
+      "acc_12mo": 79.85257985257985,
+      "pearson_r": 0.8374314988052834,
+      "mean_error": -3.6370502631260075,
+      "median_ae": 6.1867828369140625,
+      "error_sd": 6.963306370573751,
+      "signed_error_sd": 9.939743857286835
+    },
+    "younger_female": {
+      "n": 390,
+      "mae": 10.46805672278771,
+      "rmse": 12.959349094932902,
+      "acc_6mo": 32.82051282051282,
+      "acc_12mo": 64.35897435897436,
+      "pearson_r": 0.9255863106829137,
+      "mean_error": 5.823502036852714,
+      "median_ae": 9.091667175292969,
+      "error_sd": 7.639667362708749,
+      "signed_error_sd": 11.577199704207858
+    },
+    "older_female": {
+      "n": 188,
+      "mae": 8.022735636285011,
+      "rmse": 10.208919065371985,
+      "acc_6mo": 43.08510638297872,
+      "acc_12mo": 79.7872340425532,
+      "pearson_r": 0.8256750599993106,
+      "mean_error": -0.7587660525707488,
+      "median_ae": 6.635551452636719,
+      "error_sd": 6.313298772717646,
+      "signed_error_sd": 10.180682814074006
+    },
+    "younger_male": {
+      "n": 465,
+      "mae": 9.313343138335853,
+      "rmse": 12.194692750808677,
+      "acc_6mo": 42.795698924731184,
+      "acc_12mo": 69.03225806451613,
+      "pearson_r": 0.9484535845916052,
+      "mean_error": -1.1701032248876428,
+      "median_ae": 6.9985198974609375,
+      "error_sd": 7.872240524414773,
+      "signed_error_sd": 12.138426163623242
+    },
+    "older_male": {
+      "n": 219,
+      "mae": 7.926840168156036,
+      "rmse": 10.89616877268102,
+      "acc_6mo": 51.141552511415526,
+      "acc_12mo": 79.90867579908677,
+      "pearson_r": 0.8256685388288806,
+      "mean_error": -6.107906115109517,
+      "median_ae": 5.8297119140625,
+      "error_sd": 7.476075098021488,
+      "signed_error_sd": 9.023301879675575
+    }
+  },
+  "calibration": {
+    "pearson_std_vs_abs_err": null,
+    "pearson_var_vs_abs_err": null,
+    "reliability": []
+  },
+  "interval_calibration": {
+    "available": false,
+    "method": null,
+    "mean_calibration_error": null,
+    "is_calibrated": null,
+    "levels": [],
+    "note": "Ordinal probability distribution / uncertainty std unavailable for this model."
+  },
+  "split": "val",
+  "split_protocol": "development split - not comparable to Table II",
+  "checkpoint": "best.pt"
+}

@@ -1,0 +1,9 @@
+Model,Status,MAE,RMSE,Acc ≤6m (%),Acc ≤12m (%),Protocol
+ResNet-18 (image only),Evaluated,9.075,11.544,40.53,71.63,development split - not comparable to Table II
+ResNet-50 (image only),Evaluated,8.43,11.247,46.43,75.42,development split - not comparable to Table II
+EffNetV2-S + concatenation,Evaluated,6.567,8.866,56.92,86.43,development split - not comparable to Table II
+EffNetV2-S + cross-attention,Evaluated,6.519,8.799,58.85,85.81,development split - not comparable to Table II
+Attention-Guided CNN,Evaluated,6.491,8.766,58.41,86.08,development split - not comparable to Table II
+Two-Stage Transformer,Evaluated,6.316,8.652,59.3,86.43,development split - not comparable to Table II
+Ensemble,Evaluated,6.059,8.397,61.23,88.19,development split - not comparable to Table II
+OSGA-Net (ablation_osga_full),Evaluated,6.399,8.776,58.77,86.08,development split - not comparable to Table II

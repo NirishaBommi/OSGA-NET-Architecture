@@ -1,0 +1,21 @@
+{
+  "run_id": "ablation_osga_full",
+  "split": "test",
+  "split_protocol": "development split - not comparable to Table II",
+  "complete": [
+    "checkpoints/stage2_best.pth",
+    "checkpoints/stage2_last.pth",
+    "results/stage1/training_history",
+    "results/stage2/training_history",
+    "results/stage2/predictions.csv (1135 rows)",
+    "results/evaluation/test_metrics.json",
+    "results/evaluation/subgroup_metrics.csv",
+    "results/evaluation/uncertainty_metrics.json",
+    "results/paper/tables/osga_net_ieee_tables.xlsx",
+    "results/visualizations (landmarks, heatmaps, GAT, FiLM, ordinal PMF)",
+    "results\\paper\\reports\\osga_net_report.pdf"
+  ],
+  "pending": [
+    "checkpoints/stage1_best.pth (not present separately in ablation_osga_full; train with --stage 1 / train.py)"
+  ]
+}

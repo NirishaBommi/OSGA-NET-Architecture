@@ -1,5 +1,6 @@
-"""Evaluate a trained checkpoint on a split and write predictions + metrics.
+"""Evaluate a trained checkpoint (or an ensemble of checkpoints) on a split and write predictions + metrics.
   python evaluate.py --ckpt runs/osga/best.pt --splits data/splits.csv --split test
+  python evaluate.py --ensemble runs/a/best.pt runs/b/best.pt --out_dir runs/base_ensemble --splits data/splits.csv --split test
 """
 import argparse, json, os
 import numpy as np, pandas as pd, torch
@@ -9,30 +10,114 @@ from osga.model import build_model
 from osga.engine import predict_loader
 from osga import metrics
 
+
+def detect_split_protocol(splits_df: pd.DataFrame) -> str:
+    n_tr = int((splits_df.split == "train").sum())
+    n_va = int((splits_df.split == "val").sum())
+    n_te = int((splits_df.split == "test").sum())
+    if n_tr == 12611 and n_va == 1425 and n_te == 200:
+        return "official RSNA split (Table II)"
+    return "development split - not comparable to Table II"
+
+
+def eval_single_ckpt(ckpt_path: str, df: pd.DataFrame, batch_size: int, workers: int, dev: torch.device):
+    ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
+    mkw = dict(ck.get("model_kwargs", {}))
+    mkw["pretrained"] = False
+    model = build_model(ck["model_name"], **mkw).to(dev)
+    model.load_state_dict(ck["model"])
+    dl = DataLoader(BoneAgeDataset(df, img_size=ck["img_size"], train=False, landmark_source="none"),
+                    batch_size, num_workers=workers)
+    return predict_loader(model, dl, dev, amp=False, return_probs=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ckpt", required=True); ap.add_argument("--splits", required=True)
+    ap.add_argument("--ckpt", help="checkpoint path to evaluate")
+    ap.add_argument("--ensemble", nargs="+", help="optional list of checkpoints to average predictions/PMFs")
+    ap.add_argument("--out_dir", help="output directory when using --ensemble")
+    ap.add_argument("--splits", required=True)
     ap.add_argument("--split", default="val", choices=["val", "test", "train"])
-    ap.add_argument("--fold", type=int, default=-1); ap.add_argument("--batch_size", type=int, default=32)
-    ap.add_argument("--workers", type=int, default=2); ap.add_argument("--max_samples", type=int, default=0)
+    ap.add_argument("--fold", type=int, default=-1)
+    ap.add_argument("--batch_size", type=int, default=32)
+    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--max_samples", type=int, default=0)
     a = ap.parse_args()
 
+    if not a.ckpt and not a.ensemble:
+        raise SystemExit("Specify either --ckpt or --ensemble")
+
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    ck = torch.load(a.ckpt, map_location=dev, weights_only=False)
-    model = build_model(ck["model_name"], **ck["model_kwargs"]).to(dev)
-    model.load_state_dict(ck["model"])
-    df = pd.read_csv(a.splits)
-    df = df[(df.split == "train") & (df.fold == a.fold)] if a.fold >= 0 else df[df.split == a.split]
-    if a.max_samples: df = df.head(a.max_samples)
-    if df.empty: raise SystemExit(f"no rows for split={a.split}")
-    dl = DataLoader(BoneAgeDataset(df, img_size=ck["img_size"], train=False, landmark_source="none"), a.batch_size, num_workers=a.workers)
-    pred = predict_loader(model, dl, dev)
-    out = os.path.dirname(os.path.abspath(a.ckpt)); tag = f"fold{a.fold}" if a.fold >= 0 else a.split
+    full_df = pd.read_csv(a.splits)
+    split_protocol = detect_split_protocol(full_df)
+    df = full_df[(full_df.split == "train") & (full_df.fold == a.fold)] if a.fold >= 0 else full_df[full_df.split == a.split]
+    if a.max_samples:
+        df = df.head(a.max_samples)
+    if df.empty:
+        raise SystemExit(f"no rows for split={a.split}")
+
+    if a.ensemble:
+        out = os.path.abspath(a.out_dir or "runs/base_ensemble")
+        os.makedirs(out, exist_ok=True)
+        member_dfs, member_probs = [], []
+        for cp in a.ensemble:
+            mdf, mp = eval_single_ckpt(cp, df, a.batch_size, a.workers, dev)
+            member_dfs.append(mdf)
+            if mp is not None:
+                member_probs.append(mp)
+        pred = member_dfs[0].copy()
+        preds_mat = np.stack([d["pred"].to_numpy(float) for d in member_dfs], axis=0)
+        pred["pred"] = preds_mat.mean(axis=0)
+        if len(member_probs) == len(member_dfs):
+            probs = np.mean(np.stack(member_probs, axis=0), axis=0)
+            bins = np.arange(1, probs.shape[1] + 1, dtype=float)
+            mean = (probs * bins).sum(axis=1)
+            var = (probs * (bins[None, :] - mean[:, None]) ** 2).sum(axis=1)
+            pred["pred"] = mean
+            pred["std"] = np.sqrt(np.clip(var, 1e-8, None))
+        else:
+            probs = None
+            pred["std"] = preds_mat.std(axis=0)
+        pred["abs_error"] = (pred["pred"] - pred["true"]).abs()
+        pred["signed_error"] = pred["pred"] - pred["true"]
+        pred["variance"] = pred["std"] ** 2
+    else:
+        out = os.path.dirname(os.path.abspath(a.ckpt))
+        pred, probs = eval_single_ckpt(a.ckpt, df, a.batch_size, a.workers, dev)
+
+    tag = f"fold{a.fold}" if a.fold >= 0 else a.split
+    if probs is not None and len(probs) == len(pred):
+        iv = metrics.central_intervals_from_probs(probs)
+        for lvl, (lo, hi) in iv.items():
+            ptag = int(round(lvl * 100))
+            pred[f"pi{ptag}_lo"] = np.round(lo, 1)
+            pred[f"pi{ptag}_hi"] = np.round(hi, 1)
+        pred["dist_peak_month"] = (np.argmax(probs, axis=1) + 1).astype(int)
+        pred["dist_peak_prob"] = np.round(np.max(probs, axis=1), 5)
+        np.savez_compressed(os.path.join(out, f"probs_{tag}.npz"), id=pred["id"].to_numpy(), probs=probs.astype(np.float16))
+
     pred.to_csv(os.path.join(out, f"preds_{tag}.csv"), index=False)
-    rep = metrics.full_report(pred)
+    rep = metrics.full_report(pred, probs=probs)
+    rep["split"] = a.split
+    rep["split_protocol"] = split_protocol
+    rep["checkpoint"] = os.path.basename(a.ckpt) if a.ckpt else "ensemble"
+    if a.ensemble:
+        rep["ensemble_members"] = [os.path.relpath(p) for p in a.ensemble]
     metrics.save_json(rep, os.path.join(out, f"metrics_{tag}.json"))
+
+    if rep["interval_calibration"].get("available"):
+        pd.DataFrame(rep["interval_calibration"]["levels"]).to_csv(
+            os.path.join(out, f"calibration_intervals_{tag}.csv"), index=False
+        )
+
     if a.split == "val" and (pred["std"] > 0).any():
-        metrics.save_json({"uncertainty_threshold_p90": float(pred["std"].quantile(0.9))}, os.path.join(out, "calibration.json"))
+        cal_payload = {
+            "uncertainty_threshold_p90": float(pred["std"].quantile(0.9)),
+            "interval_calibration": rep["interval_calibration"],
+            "split_protocol": split_protocol,
+        }
+        metrics.save_json(cal_payload, os.path.join(out, "calibration.json"))
+
     print(json.dumps(rep, indent=2))
 
 

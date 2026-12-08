@@ -1,0 +1,132 @@
+{
+  "overall": {
+    "n": 1262,
+    "mae": 6.356606908154374,
+    "rmse": 8.661672962792105,
+    "acc_6mo": 58.240887480190175,
+    "acc_12mo": 85.41996830427892,
+    "pearson_r": 0.9782447339595736,
+    "mean_error": -0.22304287652017196,
+    "median_ae": 4.7410430908203125,
+    "error_sd": 5.88371711841824,
+    "signed_error_sd": 8.658800747770869,
+    "mae_ci95": [
+      6.032253042529389,
+      6.6876199909699885
+    ]
+  },
+  "stratified": {
+    "female": {
+      "n": 578,
+      "mae": 6.672177054065322,
+      "rmse": 8.994974786233941,
+      "acc_6mo": 56.747404844290664,
+      "acc_12mo": 83.91003460207612,
+      "pearson_r": 0.9720591477507082,
+      "mean_error": -0.7930713574366586,
+      "median_ae": 4.948860168457031,
+      "error_sd": 6.032547120759898,
+      "signed_error_sd": 8.959944711157425
+    },
+    "male": {
+      "n": 684,
+      "mae": 6.089940907662375,
+      "rmse": 8.369682637111985,
+      "acc_6mo": 59.50292397660819,
+      "acc_12mo": 86.69590643274854,
+      "pearson_r": 0.9809052328486895,
+      "mean_error": 0.2586478573537012,
+      "median_ae": 4.6040191650390625,
+      "error_sd": 5.741446436844483,
+      "signed_error_sd": 8.365685192012677
+    },
+    "younger_band": {
+      "n": 855,
+      "mae": 6.979511542069284,
+      "rmse": 9.18807658000414,
+      "acc_6mo": 52.514619883040936,
+      "acc_12mo": 82.80701754385966,
+      "pearson_r": 0.9677267593792426,
+      "mean_error": 0.6292513306377924,
+      "median_ae": 5.650054931640625,
+      "error_sd": 5.975547663113583,
+      "signed_error_sd": 9.166503913865478
+    },
+    "older_band": {
+      "n": 407,
+      "mae": 5.048048033468261,
+      "rmse": 7.435434746176073,
+      "acc_6mo": 70.27027027027027,
+      "acc_12mo": 90.9090909090909,
+      "pearson_r": 0.924443545008337,
+      "mean_error": -2.01348893824022,
+      "median_ae": 3.455841064453125,
+      "error_sd": 5.459203322504088,
+      "signed_error_sd": 7.157621962651192
+    },
+    "younger_female": {
+      "n": 390,
+      "mae": 6.970148106110401,
+      "rmse": 9.256724083381798,
+      "acc_6mo": 53.333333333333336,
+      "acc_12mo": 82.56410256410255,
+      "pearson_r": 0.954109554126857,
+      "mean_error": 0.33740980686285554,
+      "median_ae": 5.41973876953125,
+      "error_sd": 6.091303319877132,
+      "signed_error_sd": 9.250572705410912
+    },
+    "older_female": {
+      "n": 188,
+      "mae": 6.05404561631223,
+      "rmse": 8.426094656234651,
+      "acc_6mo": 63.829787234042556,
+      "acc_12mo": 86.70212765957447,
+      "pearson_r": 0.8841367081023097,
+      "mean_error": -3.1382184535899063,
+      "median_ae": 4.3528900146484375,
+      "error_sd": 5.860682795667825,
+      "signed_error_sd": 7.819888496223839
+    },
+    "younger_male": {
+      "n": 465,
+      "mae": 6.987364746421896,
+      "rmse": 9.130103276504522,
+      "acc_6mo": 51.82795698924731,
+      "acc_12mo": 83.01075268817203,
+      "pearson_r": 0.9720663465778954,
+      "mean_error": 0.8740216409006426,
+      "median_ae": 5.687774658203125,
+      "error_sd": 5.87669292545553,
+      "signed_error_sd": 9.08817209403937
+    },
+    "older_male": {
+      "n": 219,
+      "mae": 4.1844519349538025,
+      "rmse": 6.465027235677783,
+      "acc_6mo": 75.79908675799086,
+      "acc_12mo": 94.52054794520548,
+      "pearson_r": 0.9143100002102337,
+      "mean_error": -1.0479677104514484,
+      "median_ae": 2.788665771484375,
+      "error_sd": 4.9281780773544375,
+      "signed_error_sd": 6.379525126207017
+    }
+  },
+  "calibration": {
+    "pearson_std_vs_abs_err": null,
+    "pearson_var_vs_abs_err": null,
+    "reliability": []
+  },
+  "interval_calibration": {
+    "available": false,
+    "method": null,
+    "mean_calibration_error": null,
+    "is_calibrated": null,
+    "levels": [],
+    "note": "Ordinal probability distribution / uncertainty std unavailable for this model."
+  },
+  "split": "val",
+  "split_protocol": "development split - not comparable to Table II",
+  "checkpoint": "best.pt"
+}

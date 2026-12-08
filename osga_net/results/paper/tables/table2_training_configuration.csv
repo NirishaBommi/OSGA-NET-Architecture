@@ -1,0 +1,11 @@
+Parameter,Actual Run Value,Paper Specification
+Backbone,EfficientNetV2-S,EfficientNetV2-S (ImageNet)
+Input / Feature / Heatmap Shapes,3×384×384 / 1280×12×12 / 13×48×48,1×384×384 / 1280×12×12 / 13×12×12
+Batch Size,8 × 4 accum (eff. 32),32
+Optimizer & LR Schedule,"AdamW (lr=0.00015, wd=0.0001), Cosine","Adam, Cosine"
+Stage 1 Epochs (pretrain),10 (ran 10),Up to 20
+Stage 2 Epochs (joint),30 (ran 23),Up to 50
+GAT Architecture,"2 layers × 4 heads, 20 undirected edges (Pure PyTorch)","2 layers × 4 heads, 18-24 edges (PyG)"
+Ordinal Bins / Heatmap Weight λ,"228 bins (1–228 mo), λ=0.3","228 bins, λ=0.3"
+Landmark Prior & FiLM Metadata,"template (Otsu bbox), Sex only (use_chron=False)","Escobar prior, Sex + Chron Age"
+Evaluation Split Tag,development split - not comparable to Table II,"Official RSNA 12,611 / 1,425 / 200"

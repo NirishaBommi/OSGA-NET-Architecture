@@ -92,3 +92,42 @@ def test_osga_ablations():
     o_no_lm = m_no_lm(img, male)
     assert o_no_lm["pred"].shape == (B,)
     assert o_no_lm["heat"] is None
+
+
+def test_extended_baselines_and_metrics():
+    import pandas as pd
+    from osga import metrics
+    B, S = 2, 192
+    img = torch.randn(B, 3, S, S)
+    male = torch.tensor([1.0, 0.0])
+
+    for name in ("resnet18", "resnet50", "effnet_concat", "effnet_xattn", "attn_cnn", "transformer"):
+        m = build_model(name, pretrained=False)
+        m.eval()
+        with torch.no_grad():
+            o = m(img, male)
+        assert o["pred"].shape == (B,), name
+        if name == "attn_cnn":
+            assert o["probs"].shape == (B, 228)
+
+    df = pd.DataFrame({
+        "id": [str(i) for i in range(8)],
+        "true": [48.0, 84.0, 140.0, 170.0, 60.0, 110.0, 160.0, 192.0],
+        "pred": [50.0, 82.0, 145.0, 165.0, 58.0, 116.0, 152.0, 188.0],
+        "std": [4.0, 5.0, 6.0, 7.0, 3.5, 5.5, 6.5, 7.5],
+        "male": [0, 0, 0, 0, 1, 1, 1, 1],
+    })
+    probs = np.full((8, 228), 1e-4, dtype=np.float64)
+    for i, mu in enumerate(df["pred"]):
+        k = np.arange(1, 229, dtype=np.float64)
+        w = np.exp(-0.5 * ((k - mu) / df["std"].iloc[i]) ** 2)
+        probs[i] = w / w.sum()
+    rep = metrics.full_report(df, probs=probs)
+    for key in ("pearson_r", "mean_error", "median_ae", "error_sd"):
+        assert key in rep["overall"] and rep["overall"][key] is not None
+    for grp in ("female", "male", "younger_female", "older_female", "younger_male", "older_male"):
+        assert grp in rep["stratified"] and rep["stratified"][grp]["n"] == 2 or grp in ("female", "male")
+    ic = rep["interval_calibration"]
+    assert ic["available"] is True
+    assert [row["expected_pct"] for row in ic["levels"]] == [50.0, 80.0, 90.0, 95.0]
+

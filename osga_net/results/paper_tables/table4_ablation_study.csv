@@ -1,0 +1,7 @@
+Configuration,Status,MAE,RMSE,Acc6,Acc12,CI95,Delta vs Full (%),Protocol
+Full OSGA-Net,Evaluated,6.399,8.776,58.77,86.08,"[6.08, 6.76]",0.0,development split - not comparable to Table II
+− GAT,Evaluated,6.284,8.486,59.3,87.75,"[5.98, 6.64]",-1.78,development split - not comparable to Table II
+− FiLM,Evaluated,6.437,8.726,58.15,85.02,"[6.10, 6.82]",0.61,development split - not comparable to Table II
+− Ordinal head,Evaluated,6.356,9.003,60.62,85.64,"[6.00, 6.75]",-0.67,development split - not comparable to Table II
+− Landmark head,Evaluated,6.64,8.99,57.36,83.96,"[6.31, 7.00]",3.78,development split - not comparable to Table II
+Full OSGA-Net (original 512px),Evaluated,6.233,8.482,59.65,86.96,"[5.92, 6.58]",-2.58,development split - not comparable to Table II

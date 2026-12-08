@@ -19,9 +19,12 @@ from osga import metrics
 def get_args(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--splits", required=True); p.add_argument("--out", required=True)
-    p.add_argument("--model", default="osga", choices=["osga", "resnet18", "effnet_concat", "effnet_xattn"])
+    p.add_argument("--model", default="osga",
+                   choices=["osga", "resnet18", "resnet50", "effnet_concat", "effnet_xattn", "attn_cnn", "transformer"])
     p.add_argument("--variant", choices=["full", "osga_full", "no_gat", "no_film", "no_ordinal", "no_landmark"],
                    help="shorthand to select one Table V ablation configuration")
+    p.add_argument("--stage", default="both", choices=["both", "1", "2"],
+                   help="both (default Stage1->Stage2), 1 (Stage 1 only), or 2 (Stage 2 only)")
     p.add_argument("--no_gat", action="store_true"); p.add_argument("--no_film", action="store_true")
     p.add_argument("--no_ordinal", action="store_true"); p.add_argument("--no_landmark", action="store_true")
     p.add_argument("--detach_roi_coords", action=argparse.BooleanOptionalAction, default=True,
@@ -40,7 +43,7 @@ def get_args(argv=None):
     p.add_argument("--log_every", type=int, default=0, help="print intra-epoch loss every N batches (0 = off)")
     p.add_argument("--no_pretrained", action="store_true"); p.add_argument("--seed", type=int, default=42)
     p.add_argument("--max_samples", type=int, default=0, help="debug: cap samples per split")
-    p.add_argument("--init_ckpt", help="optional checkpoint weights to initialize from (e.g. progressive resize)")
+    p.add_argument("--init_ckpt", help="optional checkpoint weights to initialize from (e.g. stage1_best.pt or progressive resize)")
     p.add_argument("--resume", action="store_true")
     a = p.parse_args(argv)
     if a.variant:
@@ -48,6 +51,10 @@ def get_args(argv=None):
         a.no_film = a.no_film or a.variant == "no_film"
         a.no_ordinal = a.no_ordinal or a.variant == "no_ordinal"
         a.no_landmark = a.no_landmark or a.variant == "no_landmark"
+    if a.stage == "1":
+        a.epochs2 = 0
+    elif a.stage == "2":
+        a.epochs1 = 0
     return a
 
 
@@ -57,8 +64,15 @@ def cosine(base, t, T, warm=0):
     return base * 0.5 * (1 + math.cos(math.pi * (t - warm) / max(1, T - warm)))
 
 
+def _split_protocol(df: pd.DataFrame) -> str:
+    if int((df.split == "train").sum()) == 12611 and int((df.split == "val").sum()) == 1425 and int((df.split == "test").sum()) == 200:
+        return "official RSNA split (Table II)"
+    return "development split - not comparable to Table II"
+
+
 def make_loaders(a):
     df = pd.read_csv(a.splits)
+    proto = _split_protocol(df)
     if a.fold >= 0:
         trn = df[(df.split == "train") & (df.fold != a.fold)]
         val = df[(df.split == "train") & (df.fold == a.fold)]
@@ -72,7 +86,49 @@ def make_loaders(a):
                     drop_last=len(trn) > a.batch_size, pin_memory=True, persistent_workers=a.workers > 0)
     vl = DataLoader(BoneAgeDataset(val, train=False, **kw), a.batch_size, shuffle=False, num_workers=min(2, a.workers),
                     pin_memory=True)
-    return tl, vl, src
+    return tl, vl, src, proto, {"train": int(len(trn)), "val": int(len(val))}
+
+
+@torch.no_grad()
+def eval_val_loss(model, vl, dev, amp, lam, sigma, stage):
+    model.eval()
+    run_loss, run_heat, run_main, n = 0.0, 0.0, 0.0, 0
+    for b in vl:
+        b = to_device(b, dev)
+        with torch.autocast(device_type=dev.type, enabled=amp and dev.type == "cuda"):
+            o = forward(model, b)
+            loss, parts = total_loss(o, b, model, lam, sigma, stage)
+        bs = len(b["id"])
+        run_loss += float(loss.item()) * bs
+        run_heat += float(parts.get("heat", 0.0)) * bs
+        run_main += float(parts.get("main", 0.0)) * bs
+        n += bs
+    return {
+        "val_loss": run_loss / max(1, n),
+        "val_heatmap_mse": run_heat / max(1, n),
+        "val_kl_loss": run_main / max(1, n),
+    }
+
+
+def _write_stage_artifacts(out_dir: str, history: list[dict], best_stage1_mse: float, best_mae: float):
+    s1 = [h for h in history if h.get("stage") == 1]
+    s2 = [h for h in history if h.get("stage") == 2]
+    if s1:
+        pd.DataFrame(s1).to_csv(os.path.join(out_dir, "stage1_training_history.csv"), index=False)
+        metrics.save_json({
+            "stage": 1,
+            "epochs_completed": len(s1),
+            "best_val_heatmap_mse": None if best_stage1_mse == float("inf") else round(float(best_stage1_mse), 6),
+            "last_epoch": s1[-1],
+        }, os.path.join(out_dir, "stage1_metrics.json"))
+    if s2:
+        pd.DataFrame(s2).to_csv(os.path.join(out_dir, "stage2_training_history.csv"), index=False)
+        metrics.save_json({
+            "stage": 2,
+            "epochs_completed": len(s2),
+            "best_val_mae": None if best_mae == float("inf") else round(float(best_mae), 4),
+            "last_epoch": s2[-1],
+        }, os.path.join(out_dir, "stage2_metrics.json"))
 
 
 def main(argv=None):
@@ -83,7 +139,7 @@ def main(argv=None):
     if dev.type == "cuda":
         torch.cuda.manual_seed_all(a.seed)
         torch.backends.cudnn.benchmark = True
-    tl, vl, src = make_loaders(a)
+    tl, vl, src, proto, split_counts = make_loaders(a)
     mkw = dict(pretrained=not a.no_pretrained)
     if a.model == "osga":
         mkw.update(use_landmark=not a.no_landmark, use_film=not a.no_film, use_gat=not a.no_gat,
@@ -96,16 +152,55 @@ def main(argv=None):
               {"params": model.other_params(), "base_lr": a.lr}]
     opt = torch.optim.AdamW(groups, lr=a.lr, weight_decay=a.weight_decay)
     scaler = torch.amp.GradScaler("cuda", enabled=a.amp and dev.type == "cuda")
-    st = {"epoch": 0, "best_mae": float("inf"), "bad": 0, "history": []}
-    last, best = os.path.join(a.out, "last.pt"), os.path.join(a.out, "best.pt")
+    st = {"epoch": 0, "best_mae": float("inf"), "best_s1_mse": float("inf"), "bad": 0, "history": []}
+    last = os.path.join(a.out, "last.pt")
+    best = os.path.join(a.out, "best.pt")
+    s1_best = os.path.join(a.out, "stage1_best.pt")
+    s1_last = os.path.join(a.out, "stage1_last.pt")
+    s2_best = os.path.join(a.out, "stage2_best.pt")
+    s2_last = os.path.join(a.out, "stage2_last.pt")
+
     if a.resume and os.path.exists(last):
         ck = torch.load(last, map_location=dev, weights_only=False)
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); scaler.load_state_dict(ck["scaler"])
-        st = ck["state"]; print(f"resumed at epoch {st['epoch']}/{E}")
+        st = ck["state"]
+        st.setdefault("best_s1_mse", float("inf"))
+        print(f"resumed at epoch {st['epoch']}/{E}")
     elif a.init_ckpt:
         ck = torch.load(a.init_ckpt, map_location=dev, weights_only=False)
-        model.load_state_dict(ck["model"]); print(f"initialized weights from {a.init_ckpt}")
-    json.dump({**vars(a), "landmark_source_effective": src}, open(os.path.join(a.out, "args.json"), "w"), indent=2)
+        model.load_state_dict(ck["model"])
+        print(f"initialized weights from {a.init_ckpt}")
+
+    args_payload = {**vars(a), "landmark_source_effective": src, "split_protocol": proto}
+    json.dump(args_payload, open(os.path.join(a.out, "args.json"), "w"), indent=2)
+    json.dump({
+        "model": a.model,
+        "variant": a.variant or ("full" if a.model == "osga" else a.model),
+        "backbone": "EfficientNetV2-S" if a.model != "resnet18" else ("ResNet-50" if a.model == "resnet50" else "ResNet-18"),
+        "img_size": a.img_size,
+        "batch_size": a.batch_size,
+        "accum_steps": a.accum_steps,
+        "effective_batch_size": int(a.batch_size) * max(1, int(a.accum_steps)),
+        "optimizer": "AdamW",
+        "lr_schedule": "cosine",
+        "lr": a.lr,
+        "backbone_lr_mult": a.backbone_lr_mult,
+        "weight_decay": a.weight_decay,
+        "epochs1": e1,
+        "epochs2": a.epochs2,
+        "gat_layers": 2 if (a.model == "osga" and not a.no_gat) else 0,
+        "gat_heads": 4 if (a.model == "osga" and not a.no_gat) else 0,
+        "num_bins": 228 if (a.model == "osga" and not a.no_ordinal) or a.model == "attn_cnn" else 1,
+        "heatmap_loss_weight": a.lam if has_lm else 0.0,
+        "sigma": a.sigma,
+        "patience": a.patience,
+        "amp": bool(a.amp),
+        "seed": a.seed,
+        "landmark_source": src,
+        "split_protocol": proto,
+        "split_counts": split_counts,
+        "heatmap_resolution": f"13x{a.img_size // 8}x{a.img_size // 8}" if has_lm else None,
+    }, open(os.path.join(a.out, "config.json"), "w"), indent=2)
 
     for ep in range(st["epoch"], E):
         stage = 1 if ep < e1 else 2
@@ -113,7 +208,7 @@ def main(argv=None):
         T, t = (e1, ep) if stage == 1 else (a.epochs2, ep - e1)
         for g in opt.param_groups:
             g["lr"] = cosine(g["base_lr"], t, T, warm=1 if stage == 2 else 0)
-        run, n = 0.0, 0
+        run, run_h, run_m, run_ae, n = 0.0, 0.0, 0.0, 0.0, 0
         acc = max(1, a.accum_steps)
         num_batches = len(tl)
         opt.zero_grad(set_to_none=True)
@@ -129,25 +224,92 @@ def main(argv=None):
                 scaler.unscale_(opt); torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
                 scaler.step(opt); scaler.update()
                 opt.zero_grad(set_to_none=True)
-            run += loss.item() * len(b["id"]); n += len(b["id"])
+            bs = len(b["id"])
+            run += float(loss.item()) * bs
+            run_h += float(parts.get("heat", 0.0)) * bs
+            run_m += float(parts.get("main", 0.0)) * bs
+            if stage == 2 and "pred" in out:
+                run_ae += float((out["pred"].detach() - b["age"]).abs().sum().item())
+            n += bs
             if a.log_every and (step % a.log_every == 0 or step == num_batches):
                 print(f"[ep {ep + 1} stg {stage}] step {step}/{num_batches} avg_loss={run / max(1, n):.4f}", flush=True)
-        rec = {"epoch": ep + 1, "stage": stage, "train_loss": run / max(1, n)}
+
+        rec = {
+            "epoch": ep + 1,
+            "stage": stage,
+            "train_loss": run / max(1, n),
+            "heatmap_mse": run_h / max(1, n),
+            "kl_loss": run_m / max(1, n) if stage == 2 else 0.0,
+            "lr": float(opt.param_groups[1]["lr"]),
+        }
         if stage == 2:
+            rec["train_mae"] = run_ae / max(1, n)
+
+        v_losses = eval_val_loss(model, vl, dev, a.amp, a.lam, a.sigma, stage)
+        rec.update({k: round(float(v), 6) for k, v in v_losses.items()})
+
+        if stage == 1:
+            vmse = v_losses["val_heatmap_mse"]
+            if vmse < st["best_s1_mse"]:
+                st["best_s1_mse"] = vmse
+                torch.save({
+                    "model": model.state_dict(),
+                    "model_name": a.model,
+                    "model_kwargs": {**mkw, "pretrained": False},
+                    "img_size": a.img_size,
+                    "epoch": ep + 1,
+                    "stage": 1,
+                    "val_heatmap_mse": vmse,
+                }, s1_best)
+            torch.save({
+                "model": model.state_dict(),
+                "opt": opt.state_dict(),
+                "scaler": scaler.state_dict(),
+                "model_name": a.model,
+                "model_kwargs": {**mkw, "pretrained": False},
+                "img_size": a.img_size,
+                "epoch": ep + 1,
+                "stage": 1,
+                "state": st,
+            }, s1_last)
+        else:
             df = predict_loader(model, vl, dev, a.amp)
-            m = metrics.basic(df.true, df.pred); rec.update(val_mae=m["mae"], val_rmse=m["rmse"])
+            m = metrics.basic(df.true, df.pred)
+            rec.update(val_mae=m["mae"], val_rmse=m["rmse"])
             if m["mae"] < st["best_mae"]:
                 st["best_mae"], st["bad"] = m["mae"], 0
-                torch.save({"model": model.state_dict(), "model_name": a.model, "model_kwargs": {**mkw, "pretrained": False},
-                            "img_size": a.img_size, "epoch": ep + 1, "val_mae": m["mae"]}, best)
+                best_payload = {
+                    "model": model.state_dict(),
+                    "model_name": a.model,
+                    "model_kwargs": {**mkw, "pretrained": False},
+                    "img_size": a.img_size,
+                    "epoch": ep + 1,
+                    "stage": 2,
+                    "val_mae": m["mae"],
+                    "val_rmse": m["rmse"],
+                }
+                torch.save(best_payload, best)
+                torch.save(best_payload, s2_best)
             else:
                 st["bad"] += 1
+
         rec["sec"] = round(time.time() - t0, 1)
         st["history"].append(rec); st["epoch"] = ep + 1
         print(json.dumps(rec), flush=True)
-        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "scaler": scaler.state_dict(), "state": st}, last + ".tmp")
+
+        last_payload = {
+            "model": model.state_dict(),
+            "opt": opt.state_dict(),
+            "scaler": scaler.state_dict(),
+            "state": st,
+        }
+        torch.save(last_payload, last + ".tmp")
         os.replace(last + ".tmp", last)
+        if stage == 2:
+            torch.save(last_payload, s2_last + ".tmp")
+            os.replace(s2_last + ".tmp", s2_last)
         json.dump(st["history"], open(os.path.join(a.out, "history.json"), "w"), indent=2)
+        _write_stage_artifacts(a.out, st["history"], st["best_s1_mse"], st["best_mae"])
         if stage == 2 and st["bad"] >= a.patience:
             print("early stopping"); break
     print("best val MAE (months):", st["best_mae"])

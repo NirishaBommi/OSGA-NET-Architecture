@@ -7,8 +7,8 @@ router = APIRouter(prefix="/research", tags=["Research & Benchmarks"])
 
 
 @router.get("/evaluation", response_model=EvaluationResponse)
-def get_evaluation(split: str = Query("val", pattern="^(train|val|test)$")):
-    return evaluation_service.get_evaluation(split=split)
+def get_evaluation(split: str = Query("val", pattern="^(train|val|test)$"), run: str | None = Query(None)):
+    return evaluation_service.get_evaluation(split=split, run_id=run)
 
 
 @router.get("/ablations", response_model=AblationsResponse)

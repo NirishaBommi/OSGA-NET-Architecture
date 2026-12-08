@@ -1,0 +1,68 @@
+[
+  {
+    "Configuration": "Full OSGA-Net",
+    "Status": "Evaluated",
+    "MAE": 6.399,
+    "RMSE": 8.776,
+    "Acc6": 58.77,
+    "Acc12": 86.08,
+    "CI95": "[6.08, 6.76]",
+    "Delta vs Full (%)": 0.0,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Configuration": "\u2212 GAT",
+    "Status": "Evaluated",
+    "MAE": 6.284,
+    "RMSE": 8.486,
+    "Acc6": 59.3,
+    "Acc12": 87.75,
+    "CI95": "[5.98, 6.64]",
+    "Delta vs Full (%)": -1.78,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Configuration": "\u2212 FiLM",
+    "Status": "Evaluated",
+    "MAE": 6.437,
+    "RMSE": 8.726,
+    "Acc6": 58.15,
+    "Acc12": 85.02,
+    "CI95": "[6.10, 6.82]",
+    "Delta vs Full (%)": 0.61,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Configuration": "\u2212 Ordinal head",
+    "Status": "Evaluated",
+    "MAE": 6.356,
+    "RMSE": 9.003,
+    "Acc6": 60.62,
+    "Acc12": 85.64,
+    "CI95": "[6.00, 6.75]",
+    "Delta vs Full (%)": -0.67,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Configuration": "\u2212 Landmark head",
+    "Status": "Evaluated",
+    "MAE": 6.64,
+    "RMSE": 8.99,
+    "Acc6": 57.36,
+    "Acc12": 83.96,
+    "CI95": "[6.31, 7.00]",
+    "Delta vs Full (%)": 3.78,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Configuration": "Full OSGA-Net (original 512px)",
+    "Status": "Evaluated",
+    "MAE": 6.233,
+    "RMSE": 8.482,
+    "Acc6": 59.65,
+    "Acc12": 86.96,
+    "CI95": "[5.92, 6.58]",
+    "Delta vs Full (%)": -2.58,
+    "Protocol": "development split - not comparable to Table II"
+  }
+]

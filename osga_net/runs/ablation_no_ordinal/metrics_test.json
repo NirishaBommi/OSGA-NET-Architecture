@@ -5,6 +5,11 @@
     "rmse": 9.00314634970582,
     "acc_6mo": 60.61674008810572,
     "acc_12mo": 85.63876651982379,
+    "pearson_r": 0.9759542929323143,
+    "mean_error": -0.2166572436362111,
+    "median_ae": 4.567596435546875,
+    "error_sd": 6.376622730355744,
+    "signed_error_sd": 9.000539085688212,
     "mae_ci95": [
       6.003943172236371,
       6.746917085437522
@@ -16,32 +21,112 @@
       "mae": 6.6464977337763855,
       "rmse": 8.879365838677757,
       "acc_6mo": 57.49999999999999,
-      "acc_12mo": 84.23076923076923
+      "acc_12mo": 84.23076923076923,
+      "pearson_r": 0.972910318997762,
+      "mean_error": -1.1602010653569148,
+      "median_ae": 4.832847595214844,
+      "error_sd": 5.887886341632529,
+      "signed_error_sd": 8.803242083745182
     },
     "male": {
       "n": 615,
       "mae": 6.109880934304338,
       "rmse": 9.106493667900587,
       "acc_6mo": 63.25203252032521,
-      "acc_12mo": 86.82926829268293
+      "acc_12mo": 86.82926829268293,
+      "pearson_r": 0.9764497999485277,
+      "mean_error": 0.581135906436579,
+      "median_ae": 4.146858215332031,
+      "error_sd": 6.752598158645148,
+      "signed_error_sd": 9.087931996981691
     },
     "younger_band": {
       "n": 768,
       "mae": 6.946495875716209,
       "rmse": 9.783795465558475,
       "acc_6mo": 55.989583333333336,
-      "acc_12mo": 82.421875
+      "acc_12mo": 82.421875,
+      "pearson_r": 0.9610393736086953,
+      "mean_error": 0.856961523493131,
+      "median_ae": 5.027233123779297,
+      "error_sd": 6.88976405695727,
+      "signed_error_sd": 9.746192623744665
     },
     "older_band": {
       "n": 367,
       "mae": 5.119473470329264,
       "rmse": 7.096895185916031,
       "acc_6mo": 70.29972752043598,
-      "acc_12mo": 92.37057220708446
+      "acc_12mo": 92.37057220708446,
+      "pearson_r": 0.9417925192713253,
+      "mean_error": -2.463358096920502,
+      "median_ae": 3.6054534912109375,
+      "error_sd": 4.914968226395057,
+      "signed_error_sd": 6.655658357083418
+    },
+    "younger_female": {
+      "n": 350,
+      "mae": 6.909518072945731,
+      "rmse": 9.144304090776833,
+      "acc_6mo": 56.00000000000001,
+      "acc_12mo": 82.57142857142857,
+      "pearson_r": 0.9495802713919381,
+      "mean_error": -0.0692180415562221,
+      "median_ae": 5.039318084716797,
+      "error_sd": 5.989729318110647,
+      "signed_error_sd": 9.144042113164234
+    },
+    "older_female": {
+      "n": 170,
+      "mae": 6.104985270780675,
+      "rmse": 8.307341737307903,
+      "acc_6mo": 60.588235294117645,
+      "acc_12mo": 87.6470588235294,
+      "pearson_r": 0.9051564174303733,
+      "mean_error": -3.4063425849465765,
+      "median_ae": 4.2369384765625,
+      "error_sd": 5.633922397758854,
+      "signed_error_sd": 7.576856665821081
+    },
+    "younger_male": {
+      "n": 418,
+      "mae": 6.977458150763261,
+      "rmse": 10.2887258865566,
+      "acc_6mo": 55.980861244019145,
+      "acc_12mo": 82.29665071770334,
+      "pearson_r": 0.9624200309085346,
+      "mean_error": 1.632470728677996,
+      "median_ae": 5.027233123779297,
+      "error_sd": 7.561280190751249,
+      "signed_error_sd": 10.158391589651849
+    },
+    "older_male": {
+      "n": 197,
+      "mae": 4.269031815117386,
+      "rmse": 5.854524721524829,
+      "acc_6mo": 78.68020304568529,
+      "acc_12mo": 96.44670050761421,
+      "pearson_r": 0.9436659130141926,
+      "mean_error": -1.649615137710184,
+      "median_ae": 3.412567138671875,
+      "error_sd": 4.006348346869119,
+      "signed_error_sd": 5.617315160499968
     }
   },
   "calibration": {
     "pearson_std_vs_abs_err": null,
+    "pearson_var_vs_abs_err": null,
     "reliability": []
-  }
+  },
+  "interval_calibration": {
+    "available": false,
+    "method": null,
+    "mean_calibration_error": null,
+    "is_calibrated": null,
+    "levels": [],
+    "note": "Ordinal probability distribution / uncertainty std unavailable for this model."
+  },
+  "split": "test",
+  "split_protocol": "development split - not comparable to Table II",
+  "checkpoint": "best.pt"
 }

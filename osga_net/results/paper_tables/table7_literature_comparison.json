@@ -1,0 +1,72 @@
+[
+  {
+    "method": "BoNet (deformation CNN)",
+    "year": 2017,
+    "mae": 9.6,
+    "ref": "Spampinato et al. [18]",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "ResNet-50",
+    "year": 2018,
+    "mae": 6.24,
+    "ref": "Larson et al. [17]",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "Two-stage deep network",
+    "year": 2018,
+    "mae": 5.98,
+    "ref": "Chu et al. [10]",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "16Bit Inception-V3 (RSNA winner)",
+    "year": 2018,
+    "mae": 4.27,
+    "ref": "Halabi et al. [16] (MAD)",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "RSNA 4-model ensemble",
+    "year": 2019,
+    "mae": 3.79,
+    "ref": "Pan et al. [15] (MAD)",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "Cascaded critical-region CNN",
+    "year": 2023,
+    "mae": 5.45,
+    "ref": "Liu et al. [6]",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "Two-stage YOLOv5 + Swin Transformer",
+    "year": 2023,
+    "mae": 4.59,
+    "ref": "Mao et al. [3]",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "Concatenation EfficientNetV2-S",
+    "year": 2024,
+    "mae": 4.92,
+    "ref": "Kim et al. [1] (0.410 yr)",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "Two-stream global-local fusion",
+    "year": 2025,
+    "mae": 3.81,
+    "ref": "Lou et al. [22]",
+    "Source Protocol": "Published RSNA 200-test (literature)"
+  },
+  {
+    "method": "OSGA-Net (ablation_osga_full)",
+    "year": 2026,
+    "mae": 6.4,
+    "ref": "Measured (test, development split - not comparable to Table II)",
+    "Source Protocol": "development split - not comparable to Table II"
+  }
+]

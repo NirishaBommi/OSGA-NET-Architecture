@@ -1,0 +1,13 @@
+{
+  "stage": 2,
+  "epochs_completed": 23,
+  "best_val_mae": 6.5239,
+  "last_epoch": {
+    "epoch": 33,
+    "stage": 2,
+    "train_loss": 0.3569041498962988,
+    "val_mae": 6.663868163542589,
+    "val_rmse": 9.08673564954195,
+    "sec": 390.0
+  }
+}

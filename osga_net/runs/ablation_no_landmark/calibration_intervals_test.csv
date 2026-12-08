@@ -1,0 +1,5 @@
+expected_coverage,expected_pct,observed_coverage,observed_pct,calibration_error,signed_coverage_gap,mean_interval_width_months
+0.5,50.0,0.5771,57.71,0.0771,0.0771,10.81
+0.8,80.0,0.8053,80.53,0.0053,0.0053,20.69
+0.9,90.0,0.8996,89.96,0.0004,-0.0004,26.74
+0.95,95.0,0.9401,94.01,0.0099,-0.0099,32.17

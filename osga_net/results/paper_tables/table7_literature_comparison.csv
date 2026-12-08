@@ -1,0 +1,11 @@
+method,year,mae,ref,Source Protocol
+BoNet (deformation CNN),2017,9.6,Spampinato et al. [18],Published RSNA 200-test (literature)
+ResNet-50,2018,6.24,Larson et al. [17],Published RSNA 200-test (literature)
+Two-stage deep network,2018,5.98,Chu et al. [10],Published RSNA 200-test (literature)
+16Bit Inception-V3 (RSNA winner),2018,4.27,Halabi et al. [16] (MAD),Published RSNA 200-test (literature)
+RSNA 4-model ensemble,2019,3.79,Pan et al. [15] (MAD),Published RSNA 200-test (literature)
+Cascaded critical-region CNN,2023,5.45,Liu et al. [6],Published RSNA 200-test (literature)
+Two-stage YOLOv5 + Swin Transformer,2023,4.59,Mao et al. [3],Published RSNA 200-test (literature)
+Concatenation EfficientNetV2-S,2024,4.92,Kim et al. [1] (0.410 yr),Published RSNA 200-test (literature)
+Two-stream global-local fusion,2025,3.81,Lou et al. [22],Published RSNA 200-test (literature)
+OSGA-Net (ablation_osga_full),2026,6.4,"Measured (test, development split - not comparable to Table II)",development split - not comparable to Table II

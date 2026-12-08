@@ -1,0 +1,74 @@
+[
+  {
+    "Model": "ResNet-18 (image only)",
+    "Status": "Evaluated",
+    "MAE": 9.075,
+    "RMSE": 11.544,
+    "Acc \u22646m (%)": 40.53,
+    "Acc \u226412m (%)": 71.63,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Model": "ResNet-50 (image only)",
+    "Status": "Evaluated",
+    "MAE": 8.43,
+    "RMSE": 11.247,
+    "Acc \u22646m (%)": 46.43,
+    "Acc \u226412m (%)": 75.42,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Model": "EffNetV2-S + concatenation",
+    "Status": "Evaluated",
+    "MAE": 6.567,
+    "RMSE": 8.866,
+    "Acc \u22646m (%)": 56.92,
+    "Acc \u226412m (%)": 86.43,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Model": "EffNetV2-S + cross-attention",
+    "Status": "Evaluated",
+    "MAE": 6.519,
+    "RMSE": 8.799,
+    "Acc \u22646m (%)": 58.85,
+    "Acc \u226412m (%)": 85.81,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Model": "Attention-Guided CNN",
+    "Status": "Evaluated",
+    "MAE": 6.491,
+    "RMSE": 8.766,
+    "Acc \u22646m (%)": 58.41,
+    "Acc \u226412m (%)": 86.08,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Model": "Two-Stage Transformer",
+    "Status": "Evaluated",
+    "MAE": 6.316,
+    "RMSE": 8.652,
+    "Acc \u22646m (%)": 59.3,
+    "Acc \u226412m (%)": 86.43,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Model": "Ensemble",
+    "Status": "Evaluated",
+    "MAE": 6.059,
+    "RMSE": 8.397,
+    "Acc \u22646m (%)": 61.23,
+    "Acc \u226412m (%)": 88.19,
+    "Protocol": "development split - not comparable to Table II"
+  },
+  {
+    "Model": "OSGA-Net (ablation_osga_full)",
+    "Status": "Evaluated",
+    "MAE": 6.399,
+    "RMSE": 8.776,
+    "Acc \u22646m (%)": 58.77,
+    "Acc \u226412m (%)": 86.08,
+    "Protocol": "development split - not comparable to Table II"
+  }
+]

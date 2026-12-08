@@ -1,0 +1,6 @@
+{
+  "run_id": "ablation_osga_full",
+  "epochs_completed": 23,
+  "best_val_mae": 6.523864632741018,
+  "split_protocol": "development split - not comparable to Table II"
+}
