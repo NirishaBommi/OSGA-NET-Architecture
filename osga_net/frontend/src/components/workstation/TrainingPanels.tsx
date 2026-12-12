@@ -3,10 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
-import { Activity, AlertTriangle, CheckCircle2, Cpu, HardDrive, Pause, Play, Radio, Square, Terminal } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Cpu, HardDrive, Pause, Play, Radio, Square } from "lucide-react";
 import {
   startStage1Training, startStage2Training, pauseTraining, resumeTraining, stopTraining,
-  fetchTrainingStatus, fetchTrainingHistory, fetchTrainingLogs, fetchCheckpoints,
+  fetchTrainingStatus, fetchTrainingHistory, fetchCheckpoints,
   fetchSystemResources, fetchLandmarksInspection, fetchDatasetSamples,
 } from "../../services/api";
 
@@ -28,7 +28,6 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
   const [wsConnected, setWsConnected] = useState(false);
   const [wsNotice, setWsNotice] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<any | null>(null);
-  const [liveLogs, setLiveLogs] = useState<string[]>([]);
   const [previewSampleId, setPreviewSampleId] = useState<string>("");
 
   const { data: statusData, refetch: refetchStatus } = useQuery({
@@ -41,12 +40,6 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
     queryKey: ["trainingHistory", mode === "monitor" ? "" : activeRunId],
     queryFn: () => fetchTrainingHistory(mode === "monitor" ? undefined : activeRunId),
     refetchInterval: 4000,
-  });
-
-  const { data: logsData } = useQuery({
-    queryKey: ["trainingLogs", mode === "monitor" ? "" : activeRunId],
-    queryFn: () => fetchTrainingLogs(mode === "monitor" ? undefined : activeRunId, 150),
-    refetchInterval: 3500,
   });
 
   const { data: ckptsData, refetch: refetchCkpts } = useQuery({
@@ -85,9 +78,6 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
         const msg = JSON.parse(ev.data);
         if (msg.type === "init" && msg.status) {
           setLiveStatus(msg.status);
-          if (msg.logs) setLiveLogs(msg.logs);
-        } else if (msg.type === "log" && msg.line) {
-          setLiveLogs((prev) => [...prev.slice(-199), msg.line]);
         } else if (msg.type === "checkpoint_saved") {
           setWsNotice(`Saved checkpoint ${msg.checkpoint} (Epoch ${msg.epoch})`);
           refetchCkpts();
@@ -111,7 +101,6 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
   const history = histData?.history || [];
   const s1History = history.filter((h: any) => h.stage === 1);
   const s2History = history.filter((h: any) => h.stage === 2);
-  const displayLogs = liveLogs.length > 0 ? liveLogs : (logsData?.logs || []);
   const pct = effectiveStatus.total_batches > 0
     ? Math.round((effectiveStatus.batch / effectiveStatus.total_batches) * 100)
     : (effectiveStatus.total_epochs > 0 ? Math.round((effectiveStatus.epoch / effectiveStatus.total_epochs) * 100) : 0);
@@ -397,17 +386,6 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
           )}
         </div>
       )}
-
-      {/* Live Logs Console */}
-      <div className="bg-[#0f172a] text-slate-200 rounded-2xl p-5 border border-slate-800 shadow-xs space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-bold flex items-center gap-2"><Terminal className="w-4 h-4 text-indigo-400" /> Training & Worker Logs</span>
-          <span className="text-slate-400 font-mono">{displayLogs.length} lines</span>
-        </div>
-        <pre className="text-[11px] font-mono max-h-56 overflow-y-auto whitespace-pre-wrap text-emerald-300/90 leading-relaxed">
-          {displayLogs.length > 0 ? displayLogs.join("\n") : "No runtime logs recorded yet for this run."}
-        </pre>
-      </div>
     </div>
   );
 };
