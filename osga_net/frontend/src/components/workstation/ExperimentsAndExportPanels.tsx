@@ -1,13 +1,12 @@
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Cpu, Download, FileSpreadsheet, FileText, FolderOpen, HardDrive, Play, RefreshCw } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Download, FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
 import {
   fetchExperiments, fetchPaperExport, loadCheckpointPath, resumeTraining,
-  fetchSystemResources, fetchCheckpoints, fetchModelStatus,
 } from "../../services/api";
 
 interface Props {
-  mode: "experiments" | "export" | "settings";
+  mode: "experiments" | "export";
   activeRunId: string;
   split: "val" | "test";
   onSelectRun: (runId: string) => void;
@@ -17,6 +16,7 @@ interface Props {
 export const ExperimentsAndExportPanels: React.FC<Props> = ({
   mode, activeRunId, split, onSelectRun, onNavigateTab,
 }) => {
+  const queryClient = useQueryClient();
   const [regenerating, setRegenerating] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [activeTableKey, setActiveTableKey] = useState("table4_ablation_study");
@@ -24,7 +24,7 @@ export const ExperimentsAndExportPanels: React.FC<Props> = ({
   const { data: expData, refetch: refetchExps } = useQuery({
     queryKey: ["experiments"],
     queryFn: fetchExperiments,
-    enabled: mode === "experiments" || mode === "settings",
+    enabled: mode === "experiments",
   });
 
   const { data: exportData, refetch: refetchExport, isLoading: loadingExport } = useQuery({
@@ -33,29 +33,11 @@ export const ExperimentsAndExportPanels: React.FC<Props> = ({
     enabled: mode === "export",
   });
 
-  const { data: sysData } = useQuery({
-    queryKey: ["systemResources"],
-    queryFn: fetchSystemResources,
-    enabled: mode === "settings",
-  });
-
-  const { data: ckptData } = useQuery({
-    queryKey: ["allCheckpoints"],
-    queryFn: fetchCheckpoints,
-    enabled: mode === "settings",
-  });
-
-  const { data: modelStatus, refetch: refetchModel } = useQuery({
-    queryKey: ["modelStatus"],
-    queryFn: fetchModelStatus,
-    enabled: mode === "settings",
-  });
-
   const handleLoadCkpt = async (path: string) => {
     try {
       await loadCheckpointPath(path);
       setStatusMsg(`Loaded checkpoint into predictor: ${path}`);
-      refetchModel();
+      await queryClient.invalidateQueries({ queryKey: ["modelStatus"] });
     } catch (e: any) {
       alert(e.message || "Failed to load checkpoint");
     }
@@ -234,56 +216,5 @@ export const ExperimentsAndExportPanels: React.FC<Props> = ({
     );
   }
 
-  // 3. SYSTEM SETTINGS
-  return (
-    <div className="space-y-6">
-      <div>
-        <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Runtime Environment</div>
-        <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">System Settings & Checkpoints</h1>
-      </div>
-
-      {statusMsg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">{statusMsg}</div>}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 space-y-1.5">
-          <div className="font-bold flex items-center gap-2 text-sm"><Cpu className="w-4 h-4 text-[#6378ec]" /> Compute Hardware</div>
-          <div>Device: <strong>{sysData?.gpu?.name || sysData?.device}</strong></div>
-          <div>PyTorch: <strong>{sysData?.torch_version}</strong> (Python {sysData?.python_version})</div>
-          <div>VRAM: {sysData?.gpu?.memory_used_mb ?? 0} / {sysData?.gpu?.memory_total_mb ?? 0} MB ({sysData?.gpu?.utilization_pct ?? 0}%)</div>
-          <div>CPU: {sysData?.cpu_count} cores ({sysData?.cpu_percent}%) · RAM {sysData?.ram_percent}%</div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 space-y-1.5">
-          <div className="font-bold flex items-center gap-2 text-sm"><HardDrive className="w-4 h-4 text-[#2ba388]" /> Active Predictor State</div>
-          <div>Mode: <strong>{modelStatus?.mode}</strong></div>
-          <div className="break-all font-mono text-[11px]">Checkpoint: {modelStatus?.checkpoint_path || "None"}</div>
-          <div>Input Size: {modelStatus?.img_size}×{modelStatus?.img_size}</div>
-          <div>Chronological Age Conditioning: <strong>{modelStatus?.use_chron ? "Enabled" : "Disabled (Sex-only RSNA)"}</strong></div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 space-y-1.5">
-          <div className="font-bold flex items-center gap-2 text-sm"><FolderOpen className="w-4 h-4 text-amber-500" /> Checkpoint Switcher</div>
-          <select onChange={(e) => e.target.value && handleLoadCkpt(e.target.value)} defaultValue="" className="w-full px-2.5 py-2 rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
-            <option value="" disabled>Select checkpoint to activate...</option>
-            {(ckptData?.checkpoints || []).map((c: any) => (
-              <option key={c.path} value={c.path}>{c.label} {c.val_mae ? `(val ${c.val_mae.toFixed(2)}m)` : ""}</option>
-            ))}
-          </select>
-          <div className="text-[11px] text-[#8c98ad]">Hot-swaps the loaded checkpoint in FastAPI without restarting Uvicorn.</div>
-        </div>
-      </div>
-
-      <div className="bg-[#0f172a] text-slate-200 rounded-2xl p-5 border border-slate-800 text-xs space-y-2">
-        <div className="font-bold text-indigo-300">CLI Commands for Remaining Controlled Baselines & Export</div>
-        <pre className="font-mono text-[11px] text-emerald-300 overflow-x-auto leading-relaxed">{`# Train remaining controlled baselines (RTX 2050 4GB safe: bs=8 x accum=4 AMP):
-.\\.venv\\Scripts\\python.exe train.py --splits data/splits.csv --out runs/base_resnet18 --model resnet18 --img_size 384 --batch_size 8 --accum_steps 4 --epochs1 0 --epochs2 30 --amp
-.\\.venv\\Scripts\\python.exe train.py --splits data/splits.csv --out runs/base_effnet_xattn --model effnet_xattn --img_size 384 --batch_size 8 --accum_steps 4 --epochs1 0 --epochs2 30 --amp
-.\\.venv\\Scripts\\python.exe train.py --splits data/splits.csv --out runs/base_attn_cnn --model attn_cnn --img_size 384 --batch_size 8 --accum_steps 4 --epochs1 0 --epochs2 30 --amp
-.\\.venv\\Scripts\\python.exe train.py --splits data/splits.csv --out runs/base_transformer --model transformer --img_size 384 --batch_size 8 --accum_steps 4 --epochs1 0 --epochs2 30 --amp
-
-# Regenerate all IEEE tables, 300-DPI figures, and PDF report:
-.\\.venv\\Scripts\\python.exe scripts/export_paper_results.py --run ${activeRunId} --split ${split}`}</pre>
-      </div>
-    </div>
-  );
+  return null;
 };
