@@ -6,7 +6,7 @@ import {
 } from "recharts";
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, CheckCircle2, Clock, Cpu,
-  Database, FileSpreadsheet, FileText, Flame, Grid, History, Layers, Loader2,
+  Database, FileSpreadsheet, FileText, Flame, Grid, Layers, Loader2,
   Menu, Moon, Network, Scale, Sliders, Sparkles, Sun, Target, Upload, X,
 } from "lucide-react";
 
@@ -28,7 +28,7 @@ type TabId =
   | "stage1" | "stage2" | "monitor"
   | "landmarks" | "graph" | "analyze"
   | "evaluation" | "ablations" | "subgroups" | "uncertainty" | "baselines"
-  | "experiments" | "export";
+  | "export";
 
 const NAV_GROUPS: Array<{ title: string; items: Array<{ id: TabId; label: string; icon: any }> }> = [
   {
@@ -68,8 +68,7 @@ const NAV_GROUPS: Array<{ title: string; items: Array<{ id: TabId; label: string
   {
     title: "Records & Publication",
     items: [
-      { id: "experiments", label: "15. Experiment History", icon: History },
-      { id: "export", label: "16. Paper Results & Export", icon: FileSpreadsheet },
+      { id: "export", label: "15. Paper Results & Export", icon: FileSpreadsheet },
     ],
   },
 ];
@@ -695,14 +694,11 @@ export const ResearchWorkstation: React.FC = () => {
               <AnalyticsPanels mode={activeTab} activeRunId={activeRunId} split={evalSplit} onSplitChange={setEvalSplit} />
             )}
 
-            {/* 15..16 EXPERIMENTS & PAPER EXPORT */}
-            {(activeTab === "experiments" || activeTab === "export") && (
+            {/* 15. PAPER EXPORT */}
+            {activeTab === "export" && (
               <ExperimentsAndExportPanels
-                mode={activeTab}
                 activeRunId={activeRunId}
                 split={evalSplit}
-                onSelectRun={setActiveRunId}
-                onNavigateTab={(t) => setActiveTab(t as TabId)}
               />
             )}
           </main>

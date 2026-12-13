@@ -1,47 +1,24 @@
 import React, { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
-import {
-  fetchExperiments, fetchPaperExport, loadCheckpointPath, resumeTraining,
-} from "../../services/api";
+import { fetchPaperExport } from "../../services/api";
 
 interface Props {
-  mode: "experiments" | "export";
   activeRunId: string;
   split: "val" | "test";
-  onSelectRun: (runId: string) => void;
-  onNavigateTab: (tab: string) => void;
 }
 
 export const ExperimentsAndExportPanels: React.FC<Props> = ({
-  mode, activeRunId, split, onSelectRun, onNavigateTab,
+  activeRunId, split,
 }) => {
-  const queryClient = useQueryClient();
   const [regenerating, setRegenerating] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [activeTableKey, setActiveTableKey] = useState("table4_ablation_study");
 
-  const { data: expData, refetch: refetchExps } = useQuery({
-    queryKey: ["experiments"],
-    queryFn: fetchExperiments,
-    enabled: mode === "experiments",
-  });
-
   const { data: exportData, refetch: refetchExport, isLoading: loadingExport } = useQuery({
     queryKey: ["paperExport", activeRunId, split],
     queryFn: () => fetchPaperExport(activeRunId, split, false),
-    enabled: mode === "export",
   });
-
-  const handleLoadCkpt = async (path: string) => {
-    try {
-      await loadCheckpointPath(path);
-      setStatusMsg(`Loaded checkpoint into predictor: ${path}`);
-      await queryClient.invalidateQueries({ queryKey: ["modelStatus"] });
-    } catch (e: any) {
-      alert(e.message || "Failed to load checkpoint");
-    }
-  };
 
   const handleRegenerateExport = async () => {
     setRegenerating(true);
@@ -56,66 +33,13 @@ export const ExperimentsAndExportPanels: React.FC<Props> = ({
     }
   };
 
-  if (mode === "experiments") {
-    const exps = expData?.experiments || [];
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Experiment Ledger</div>
-            <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">Experiment History</h1>
-            <p className="text-xs text-[#8c98ad] mt-1">All runs persisted in <code className="font-mono">runs/</code> survive restarts. Select any run to inspect, load checkpoint, or resume.</p>
-          </div>
-          <button type="button" onClick={() => refetchExps()} className="px-3.5 py-2 rounded-xl border border-[#e2e8f0] dark:border-slate-700 text-xs font-bold flex items-center gap-1.5">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
-        </div>
+  const tables = exportData?.tables || {};
+  const tableKeys = Object.keys(tables);
+  const activeRows = tables[activeTableKey] || (tableKeys.length ? tables[tableKeys[0]] : []);
+  const figures = exportData?.figures || [];
 
-        {statusMsg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">{statusMsg}</div>}
-
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="text-[10px] uppercase text-[#8c98ad] border-b border-[#e9edf5] dark:border-slate-800">
-              <tr>
-                <th className="py-2.5 px-2">Experiment ID</th><th>Model / Variant</th><th>Img / Batch</th><th>LR</th><th>Epochs</th><th>Best Val MAE</th><th>Test MAE</th><th>Duration</th><th>Status</th><th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#f1f5f9] dark:divide-slate-800 font-mono">
-              {exps.map((e: any) => (
-                <tr key={e.experiment_id} className={activeRunId === e.experiment_id ? "bg-[#edf0ff]/50 dark:bg-slate-800/70" : ""}>
-                  <td className="py-2.5 px-2 font-bold text-[#1a253c] dark:text-slate-100">{e.experiment_id}</td>
-                  <td className="font-sans">{e.model} / {e.variant}</td>
-                  <td>{e.img_size}px · {e.batch_size}×{e.accum_steps}</td>
-                  <td>{e.lr}</td>
-                  <td>{e.completed_epochs}/{Number(e.epochs1) + Number(e.epochs2)}</td>
-                  <td className="font-bold text-[#6378ec]">{e.best_val_mae !== null ? `${e.best_val_mae}m` : "—"}</td>
-                  <td className="font-bold text-emerald-600">{e.test_mae !== null ? `${e.test_mae}m` : "—"}</td>
-                  <td>{e.duration_sec ? `${(e.duration_sec / 60).toFixed(0)}m` : "—"}</td>
-                  <td><span className="px-2 py-0.5 rounded-full text-[10px] font-sans font-bold bg-slate-100 dark:bg-slate-800 capitalize">{e.status}</span></td>
-                  <td className="text-right space-x-2 font-sans">
-                    <button type="button" onClick={() => { onSelectRun(e.experiment_id); onNavigateTab("evaluation"); }} className="text-[#6378ec] hover:underline font-bold">Select</button>
-                    {e.has_best && <button type="button" onClick={() => handleLoadCkpt(e.checkpoint_path)} className="text-emerald-600 hover:underline font-bold">Load Ckpt</button>}
-                    {e.has_last && e.status === "interrupted" && (
-                      <button type="button" onClick={() => resumeTraining(e.experiment_id).then(() => onNavigateTab("monitor"))} className="text-amber-600 hover:underline font-bold">Resume</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  }
-
-  if (mode === "export") {
-    const tables = exportData?.tables || {};
-    const tableKeys = Object.keys(tables);
-    const activeRows = tables[activeTableKey] || (tableKeys.length ? tables[tableKeys[0]] : []);
-    const figures = exportData?.figures || [];
-
-    return (
-      <div className="space-y-6">
+  return (
+    <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Publication Bundle · {activeRunId} ({split})</div>
@@ -213,8 +137,5 @@ export const ExperimentsAndExportPanels: React.FC<Props> = ({
           </>
         )}
       </div>
-    );
-  }
-
-  return null;
+  );
 };
