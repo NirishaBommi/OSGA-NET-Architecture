@@ -1,0 +1,23 @@
+{
+  "experiment": "osga_no_landmark",
+  "description": "Ablation: removes auxiliary landmark heatmap detector and uses fixed uniform 13-region RoI grid",
+  "model": "osga",
+  "variant": "no_landmark",
+  "no_landmark": true,
+  "landmark_source": "none",
+  "img_size": 384,
+  "batch_size": 8,
+  "accum_steps": 4,
+  "epochs1": 0,
+  "epochs2": 40,
+  "lr": 0.00015,
+  "backbone_lr_mult": 0.1,
+  "weight_decay": 0.0001,
+  "kl_weight": 1.0,
+  "lam": 0.0,
+  "coord_loss_weight": 0.0,
+  "sigma": 6.0,
+  "patience": 10,
+  "amp": true,
+  "seed": 42
+}

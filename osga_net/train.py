@@ -13,16 +13,20 @@ from osga.dataset import BoneAgeDataset
 from osga.model import build_model
 from osga.losses import total_loss
 from osga.engine import to_device, forward, predict_loader
+from osga.landmarks import evaluate_landmarks
 from osga import metrics
 
 
 def get_args(argv=None):
     p = argparse.ArgumentParser()
+    p.add_argument("--config", help="optional JSON config file under configs/ providing experiment defaults")
     p.add_argument("--splits", required=True); p.add_argument("--out", required=True)
     p.add_argument("--model", default="osga",
                    choices=["osga", "resnet18", "resnet50", "effnet_concat", "effnet_xattn", "attn_cnn", "transformer"])
     p.add_argument("--variant", choices=["full", "osga_full", "no_gat", "no_film", "no_ordinal", "no_landmark"],
                    help="shorthand to select one Table V ablation configuration")
+    p.add_argument("--heat_mode", default="standard", choices=["standard", "multiscale"],
+                   help="landmark heatmap detector architecture (standard=legacy head, multiscale=FPN+CoordConv)")
     p.add_argument("--stage", default="both", choices=["both", "1", "2"],
                    help="both (default Stage1->Stage2), 1 (Stage 1 only), or 2 (Stage 2 only)")
     p.add_argument("--no_gat", action="store_true"); p.add_argument("--no_film", action="store_true")
@@ -32,12 +36,17 @@ def get_args(argv=None):
     p.add_argument("--use_chron", action="store_true", help="feed chronological age to FiLM (needs chron_months column)")
     p.add_argument("--landmark_source", default="template", choices=["template", "csv", "none"])
     p.add_argument("--landmark_csv")
+    p.add_argument("--normalize_orientation", action="store_true", help="apply discrete 90/180 orientation alignment in preprocessing")
+    p.add_argument("--trim_border", action="store_true", help="trim redundant dark background margins before square padding")
     p.add_argument("--fold", type=int, default=-1, help=">=0: 5-fold CV on the train split; that fold is the val set")
     p.add_argument("--img_size", type=int, default=384); p.add_argument("--batch_size", type=int, default=32)
     p.add_argument("--accum_steps", type=int, default=1, help="gradient accumulation steps (effective batch = batch_size * accum_steps)")
     p.add_argument("--epochs1", type=int, default=20); p.add_argument("--epochs2", type=int, default=50)
     p.add_argument("--lr", type=float, default=3e-4); p.add_argument("--backbone_lr_mult", type=float, default=0.1)
-    p.add_argument("--weight_decay", type=float, default=1e-4); p.add_argument("--lam", type=float, default=0.3)
+    p.add_argument("--weight_decay", type=float, default=1e-4)
+    p.add_argument("--kl_weight", type=float, default=1.0, help="weight on KL/main bone-age objective in Stage 2")
+    p.add_argument("--lam", type=float, default=0.3, help="weight on auxiliary heatmap MSE loss")
+    p.add_argument("--coord_loss_weight", type=float, default=0.0, help="weight on masked coordinate Smooth-L1 loss")
     p.add_argument("--sigma", type=float, default=6.0); p.add_argument("--patience", type=int, default=10)
     p.add_argument("--workers", type=int, default=2); p.add_argument("--amp", action="store_true")
     p.add_argument("--log_every", type=int, default=0, help="print intra-epoch loss every N batches (0 = off)")
@@ -45,6 +54,11 @@ def get_args(argv=None):
     p.add_argument("--max_samples", type=int, default=0, help="debug: cap samples per split")
     p.add_argument("--init_ckpt", help="optional checkpoint weights to initialize from (e.g. stage1_best.pt or progressive resize)")
     p.add_argument("--resume", action="store_true")
+    pre_args, _ = p.parse_known_args(argv)
+    if pre_args.config and os.path.isfile(pre_args.config):
+        cfg_defaults = json.load(open(pre_args.config))
+        valid_keys = {act.dest for act in p._actions}
+        p.set_defaults(**{k: v for k, v in cfg_defaults.items() if k in valid_keys})
     a = p.parse_args(argv)
     if a.variant:
         a.no_gat = a.no_gat or a.variant == "no_gat"
@@ -81,7 +95,8 @@ def make_loaders(a):
     if a.max_samples:
         trn, val = trn.head(a.max_samples), val.head(a.max_samples)
     src = "none" if (a.model != "osga" or a.no_landmark) else a.landmark_source
-    kw = dict(img_size=a.img_size, landmark_source=src, landmark_csv=a.landmark_csv)
+    kw = dict(img_size=a.img_size, landmark_source=src, landmark_csv=a.landmark_csv,
+              normalize_orientation=a.normalize_orientation, trim_border=a.trim_border)
     tl = DataLoader(BoneAgeDataset(trn, train=True, **kw), a.batch_size, shuffle=True, num_workers=a.workers,
                     drop_last=len(trn) > a.batch_size, pin_memory=True, persistent_workers=a.workers > 0)
     vl = DataLoader(BoneAgeDataset(val, train=False, **kw), a.batch_size, shuffle=False, num_workers=min(2, a.workers),
@@ -90,24 +105,43 @@ def make_loaders(a):
 
 
 @torch.no_grad()
-def eval_val_loss(model, vl, dev, amp, lam, sigma, stage):
+def eval_val_loss(model, vl, dev, amp, lam, sigma, stage, kl_weight=1.0, coord_weight=0.0, src="template", img_size=384):
     model.eval()
-    run_loss, run_heat, run_main, n = 0.0, 0.0, 0.0, 0
+    run_loss, run_heat, run_main, run_coord, n = 0.0, 0.0, 0.0, 0.0, 0
+    pred_coords, gt_coords, gt_valids = [], [], []
     for b in vl:
         b = to_device(b, dev)
         with torch.autocast(device_type=dev.type, enabled=amp and dev.type == "cuda"):
             o = forward(model, b)
-            loss, parts = total_loss(o, b, model, lam, sigma, stage)
+            loss, parts = total_loss(o, b, model, lam, sigma, stage, kl_weight=kl_weight, coord_weight=coord_weight)
         bs = len(b["id"])
         run_loss += float(loss.item()) * bs
         run_heat += float(parts.get("heat", 0.0)) * bs
         run_main += float(parts.get("main", 0.0)) * bs
+        run_coord += float(parts.get("coord", 0.0)) * bs
+        if src == "csv" and o.get("coords") is not None and "lm_coords" in b:
+            pred_coords.append(o["coords"].detach().cpu().numpy())
+            gt_coords.append(b["lm_coords"].detach().cpu().numpy())
+            gt_valids.append(b["heat_valid"].detach().cpu().numpy())
         n += bs
-    return {
+    out = {
         "val_loss": run_loss / max(1, n),
         "val_heatmap_mse": run_heat / max(1, n),
         "val_kl_loss": run_main / max(1, n),
+        "val_coord_loss": run_coord / max(1, n),
     }
+    if src == "csv" and pred_coords:
+        lm_rep = evaluate_landmarks(
+            np.concatenate(pred_coords, axis=0),
+            np.concatenate(gt_coords, axis=0),
+            np.concatenate(gt_valids, axis=0),
+            supervision_source="csv",
+            image_size=img_size,
+        )
+        if lm_rep.get("anatomical_accuracy_established"):
+            out["val_landmark_mre_px"] = lm_rep["mean_radial_error_px"]
+            out["val_landmark_pck05"] = lm_rep["pck"].get("pck_0.05")
+    return out
 
 
 def _write_stage_artifacts(out_dir: str, history: list[dict], best_stage1_mse: float, best_mae: float):
@@ -143,7 +177,8 @@ def main(argv=None):
     mkw = dict(pretrained=not a.no_pretrained)
     if a.model == "osga":
         mkw.update(use_landmark=not a.no_landmark, use_film=not a.no_film, use_gat=not a.no_gat,
-                   ordinal=not a.no_ordinal, use_chron=a.use_chron, detach_roi_coords=a.detach_roi_coords)
+                   ordinal=not a.no_ordinal, use_chron=a.use_chron, detach_roi_coords=a.detach_roi_coords,
+                   heat_mode=a.heat_mode)
     model = build_model(a.model, **mkw).to(dev)
     has_lm = a.model == "osga" and not a.no_landmark and src != "none"
     e1 = a.epochs1 if has_lm else 0
@@ -191,7 +226,10 @@ def main(argv=None):
         "gat_layers": 2 if (a.model == "osga" and not a.no_gat) else 0,
         "gat_heads": 4 if (a.model == "osga" and not a.no_gat) else 0,
         "num_bins": 228 if (a.model == "osga" and not a.no_ordinal) or a.model == "attn_cnn" else 1,
+        "heat_mode": a.heat_mode if (a.model == "osga" and not a.no_landmark) else None,
+        "kl_loss_weight": a.kl_weight,
         "heatmap_loss_weight": a.lam if has_lm else 0.0,
+        "coord_loss_weight": a.coord_loss_weight if has_lm else 0.0,
         "sigma": a.sigma,
         "patience": a.patience,
         "amp": bool(a.amp),
@@ -216,7 +254,8 @@ def main(argv=None):
             b = to_device(b, dev)
             with torch.autocast(device_type=dev.type, enabled=a.amp and dev.type == "cuda"):
                 out = forward(model, b)
-                loss, parts = total_loss(out, b, model, a.lam, a.sigma, stage)
+                loss, parts = total_loss(out, b, model, a.lam, a.sigma, stage,
+                                         kl_weight=a.kl_weight, coord_weight=a.coord_loss_weight)
             win_start = ((step - 1) // acc) * acc
             win_len = min(acc, num_batches - win_start)
             scaler.scale(loss / win_len).backward()
@@ -245,7 +284,9 @@ def main(argv=None):
         if stage == 2:
             rec["train_mae"] = run_ae / max(1, n)
 
-        v_losses = eval_val_loss(model, vl, dev, a.amp, a.lam, a.sigma, stage)
+        v_losses = eval_val_loss(model, vl, dev, a.amp, a.lam, a.sigma, stage,
+                                 kl_weight=a.kl_weight, coord_weight=a.coord_loss_weight,
+                                 src=src, img_size=a.img_size)
         rec.update({k: round(float(v), 6) for k, v in v_losses.items()})
 
         if stage == 1:

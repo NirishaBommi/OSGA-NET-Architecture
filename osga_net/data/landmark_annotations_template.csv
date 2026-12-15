@@ -1,0 +1,18 @@
+# OSGA-Net Expert Landmark Annotation CSV Template
+# Coordinates (x0..x12, y0..y12) MUST be normalized in [0, 1] relative to the ORIGINAL image width and height.
+# Leave missing landmarks empty (NaN); masked training ignores missing coordinates automatically.
+# Node order (0..12):
+#   0: radius_distal          (Distal Radius)
+#   1: ulna_distal            (Distal Ulna)
+#   2: carpal_scaphoid_lunate (Scaphoid-Lunate Region - combined radial carpal zone)
+#   3: carpal_capitate        (Capitate)
+#   4: carpal_hamate          (Hamate)
+#   5: carpal_triquetrum      (Triquetrum)
+#   6: mc1_epiphysis          (First Metacarpal Epiphysis)
+#   7: mc2_epiphysis          (Second Metacarpal Epiphysis)
+#   8: mc3_epiphysis          (Third Metacarpal Epiphysis)
+#   9: mc4_epiphysis          (Fourth Metacarpal Epiphysis)
+#  10: mc5_epiphysis          (Fifth Metacarpal Epiphysis)
+#  11: phalanx_thumb_prox     (Thumb Proximal Phalanx)
+#  12: phalanx_mid_prox       (Middle Finger Proximal Phalanx)
+image_id,x0,y0,x1,y1,x2,y2,x3,y3,x4,y4,x5,y5,x6,y6,x7,y7,x8,y8,x9,y9,x10,y10,x11,y11,x12,y12

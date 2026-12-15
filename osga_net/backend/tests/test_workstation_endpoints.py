@@ -88,6 +88,17 @@ def test_architecture_and_xai_endpoints(client: TestClient):
     assert len(lm["nodes"]) == 13
     assert len(lm["heatmap_channels"]) == 13
     assert isinstance(lm["clahe_b64"], str) and len(lm["clahe_b64"]) > 20
+    assert isinstance(lm["orig_b64"], str) and len(lm["orig_b64"]) > 20
+    assert "quality_control" in lm and "transform_meta" in lm
+    assert lm["ground_truth_available"] is False
+    assert all("x_orig_px" in n and "color" in n and "spatial_std_norm" in n for n in lm["nodes"])
+
+    r_lval = client.get("/api/landmarks/validate?run=ablation_osga_full&split=val&max_samples=3")
+    assert r_lval.status_code == 200
+    lv = r_lval.json()
+    assert lv["anatomical_accuracy_established"] is False
+    assert lv["images_inspected"] == 3
+    assert "quality_control_summary" in lv
 
     r_ga = client.get(f"/api/graph-attention/{sid}?run=ablation_osga_full")
     assert r_ga.status_code == 200

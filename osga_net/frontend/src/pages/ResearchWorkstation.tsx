@@ -6,12 +6,12 @@ import {
 } from "recharts";
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, CheckCircle2, Clock, Cpu,
-  Database, FileSpreadsheet, FileText, Flame, Grid, Layers, Loader2,
+  Database, FileText, Flame, Grid, Loader2,
   Menu, Moon, Network, Scale, Sliders, Sparkles, Sun, Target, Upload, X,
 } from "lucide-react";
 
 import {
-  fetchDashboardOverview, fetchModelStatus, fetchModelArchitecture,
+  fetchDashboardOverview, fetchModelStatus,
   fetchTrainingHistory, fetchCheckpoints, fetchDatasetSamples,
   runDirectPredict, datasetImageUrl,
 } from "../services/api";
@@ -21,14 +21,12 @@ import { DatasetExplorerPanel } from "../components/workstation/DatasetExplorerP
 import { TrainingPanels } from "../components/workstation/TrainingPanels";
 import { InterpretabilityPanels } from "../components/workstation/InterpretabilityPanels";
 import { AnalyticsPanels } from "../components/workstation/AnalyticsPanels";
-import { ExperimentsAndExportPanels } from "../components/workstation/ExperimentsAndExportPanels";
 
 type TabId =
-  | "overview" | "dataset" | "architecture"
+  | "overview" | "dataset"
   | "stage1" | "stage2" | "monitor"
   | "landmarks" | "graph" | "analyze"
-  | "evaluation" | "ablations" | "subgroups" | "uncertainty" | "baselines"
-  | "export";
+  | "evaluation" | "ablations" | "subgroups" | "uncertainty";
 
 const NAV_GROUPS: Array<{ title: string; items: Array<{ id: TabId; label: string; icon: any }> }> = [
   {
@@ -36,48 +34,50 @@ const NAV_GROUPS: Array<{ title: string; items: Array<{ id: TabId; label: string
     items: [
       { id: "overview", label: "1. Overview", icon: Grid },
       { id: "dataset", label: "2. Dataset Explorer", icon: Database },
-      { id: "architecture", label: "3. Model Architecture", icon: Layers },
     ],
   },
   {
     title: "Training Pipeline",
     items: [
-      { id: "stage1", label: "4. Stage 1 – Pretraining", icon: Flame },
-      { id: "stage2", label: "5. Stage 2 – Joint Train", icon: Activity },
-      { id: "monitor", label: "6. Live Monitor", icon: Cpu },
+      { id: "stage1", label: "3. Stage 1 – Pretraining", icon: Flame },
+      { id: "stage2", label: "4. Stage 2 – Joint Train", icon: Activity },
+      { id: "monitor", label: "5. Live Monitor", icon: Cpu },
     ],
   },
   {
     title: "Interpretability & Inference",
     items: [
-      { id: "landmarks", label: "7. Landmarks (13)", icon: Target },
-      { id: "graph", label: "8. Graph Attention", icon: Network },
-      { id: "analyze", label: "9. Bone Age Prediction", icon: FileText },
+      { id: "landmarks", label: "6. Landmarks (13)", icon: Target },
+      { id: "graph", label: "7. Graph Attention", icon: Network },
+      { id: "analyze", label: "8. Bone Age Prediction", icon: FileText },
     ],
   },
   {
     title: "Evaluation & Statistics",
     items: [
-      { id: "evaluation", label: "10. Model Evaluation", icon: BarChart3 },
-      { id: "ablations", label: "11. Ablation Study", icon: Sliders },
-      { id: "subgroups", label: "12. Subgroup Analysis", icon: Scale },
-      { id: "uncertainty", label: "13. Uncertainty Calib.", icon: Sparkles },
-      { id: "baselines", label: "14. Baselines & Bootstrap", icon: Activity },
-    ],
-  },
-  {
-    title: "Records & Publication",
-    items: [
-      { id: "export", label: "15. Paper Results & Export", icon: FileSpreadsheet },
+      { id: "evaluation", label: "9. Model Evaluation", icon: BarChart3 },
+      { id: "ablations", label: "10. Ablation Study", icon: Sliders },
+      { id: "subgroups", label: "11. Subgroup Analysis", icon: Scale },
+      { id: "uncertainty", label: "12. Uncertainty Calib.", icon: Sparkles },
     ],
   },
 ];
 
+const HIDDEN_HEADER_RUNS = new Set([
+  "base_transformer",
+  "base_attn_cnn",
+  "base_effnet_xattn",
+  "base_resnet50",
+  "ablation_no_gat",
+  "osga_full",
+]);
+
 const ARCH_NODE_NAMES = [
   "Distal Radius", "Distal Ulna",
-  "Carpal (Scaphoid-Lunate)", "Carpal (Capitate)", "Carpal (Hamate)", "Carpal (Triquetrum)",
-  "Metacarpal I", "Metacarpal II", "Metacarpal III", "Metacarpal IV", "Metacarpal V",
-  "Phalanx Thumb (Prox.)", "Phalanx Middle (Prox.)",
+  "Scaphoid-Lunate Region", "Capitate", "Hamate", "Triquetrum",
+  "First Metacarpal Epiphysis", "Second Metacarpal Epiphysis", "Third Metacarpal Epiphysis",
+  "Fourth Metacarpal Epiphysis", "Fifth Metacarpal Epiphysis",
+  "Thumb Proximal Phalanx", "Middle Finger Proximal Phalanx",
 ];
 
 export const ResearchWorkstation: React.FC = () => {
@@ -87,9 +87,6 @@ export const ResearchWorkstation: React.FC = () => {
   const [activeRunId, setActiveRunId] = useState("ablation_osga_full");
   const [evalSplit, setEvalSplit] = useState<"val" | "test">("test");
   const [xaiSampleId, setXaiSampleId] = useState<string>("");
-
-  // Architecture selected layer
-  const [selectedLayerId, setSelectedLayerId] = useState<string>("landmark_head");
 
   // Prediction State
   const [inputMode, setInputMode] = useState<"upload" | "dataset">("upload");
@@ -122,12 +119,6 @@ export const ResearchWorkstation: React.FC = () => {
     refetchInterval: 10000,
   });
 
-  const { data: archData } = useQuery({
-    queryKey: ["modelArch"],
-    queryFn: fetchModelArchitecture,
-    enabled: activeTab === "architecture",
-  });
-
   const { data: ckptsData } = useQuery({
     queryKey: ["allCheckpoints"],
     queryFn: fetchCheckpoints,
@@ -143,6 +134,13 @@ export const ResearchWorkstation: React.FC = () => {
   const trainStatus = overview?.training;
   const resInfo = overview?.resources;
   const experiments = overview?.experiments || [];
+  const selectableRuns = useMemo(() => {
+    const filtered = experiments.filter((e: any) => !HIDDEN_HEADER_RUNS.has(e.experiment_id));
+    if (filtered.length > 0 && !filtered.some((e: any) => e.experiment_id === activeRunId)) {
+      return [{ experiment_id: activeRunId }, ...filtered];
+    }
+    return filtered;
+  }, [experiments, activeRunId]);
   const runHistory = runHistoryResp?.history || [];
   const evalMetrics = evalSplit === "val" ? overview?.evaluation_val : overview?.evaluation_test;
   const isTrained = modelStatus?.checkpoint_loaded ?? false;
@@ -209,8 +207,6 @@ export const ResearchWorkstation: React.FC = () => {
     if (!dist || !dist.length) return [];
     return dist.map((p, idx) => ({ month: idx + 1, prob: Number((p * 100).toFixed(3)) }));
   }, [predResult]);
-
-  const selectedLayerObj = archData?.layers?.find((l) => l.id === selectedLayerId) || archData?.layers?.[0];
 
   const handleJumpXai = (sid: string, sex: "male" | "female", tab: "landmarks" | "graph" | "analyze") => {
     setXaiSampleId(sid);
@@ -295,7 +291,7 @@ export const ResearchWorkstation: React.FC = () => {
                 title="Active Experiment Run"
                 className="px-2.5 py-1.5 rounded-xl border border-[#e2e8f0] dark:border-slate-700 bg-[#f8fafc] dark:bg-slate-800 text-xs font-bold max-w-[165px]"
               >
-                {experiments.length > 0 ? experiments.map((e: any) => (
+                {selectableRuns.length > 0 ? selectableRuns.map((e: any) => (
                   <option key={e.experiment_id} value={e.experiment_id}>{e.experiment_id}</option>
                 )) : (
                   <option value={activeRunId}>{activeRunId}</option>
@@ -344,9 +340,6 @@ export const ResearchWorkstation: React.FC = () => {
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setActiveTab("analyze")} className="px-4 py-2 bg-[#6378ec] hover:bg-[#5267dc] text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
                       Predict Bone Age <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                    <button type="button" onClick={() => setActiveTab("export")} className="px-4 py-2 border border-[#e2e8f0] dark:border-slate-700 text-xs font-bold rounded-xl">
-                      IEEE Export
                     </button>
                   </div>
                 </div>
@@ -445,64 +438,7 @@ export const ResearchWorkstation: React.FC = () => {
             {/* 2. DATASET EXPLORER */}
             {activeTab === "dataset" && <DatasetExplorerPanel onSelectForXai={handleJumpXai} />}
 
-            {/* 3. INTERACTIVE MODEL ARCHITECTURE */}
-            {activeTab === "architecture" && (
-              <div className="space-y-6">
-                <div>
-                  <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Verified Tensor Topology</div>
-                  <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-white mt-1">Interactive Architecture Explorer</h1>
-                  <p className="text-xs text-[#8c98ad] mt-1">
-                    Click any module below to inspect true PyTorch tensor shapes, source file, equation, and parameter count ({archData?.total_params ? `${(archData.total_params / 1e6).toFixed(2)}M params` : "loading..."}).
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  <div className="lg:col-span-6 space-y-2.5">
-                    {(archData?.layers || []).map((layer, idx) => (
-                      <button
-                        key={layer.id}
-                        type="button"
-                        onClick={() => setSelectedLayerId(layer.id)}
-                        className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
-                          selectedLayerId === layer.id
-                            ? "bg-[#edf0ff] dark:bg-indigo-950/60 border-[#6378ec] shadow-sm"
-                            : "bg-white dark:bg-slate-900 border-[#e9edf5] dark:border-slate-800 hover:border-[#6378ec]/50"
-                        }`}
-                      >
-                        <div>
-                          <div className="text-[10px] font-bold uppercase text-[#6378ec]">Stage {idx + 1} · {layer.type}</div>
-                          <div className="text-sm font-extrabold mt-0.5">{layer.name}</div>
-                          <div className="text-[11px] font-mono text-[#78859b] mt-1">{layer.input_shape} → {layer.output_shape}</div>
-                        </div>
-                        <span className="text-xs font-mono font-bold text-[#55637e] dark:text-slate-300">
-                          {layer.params ? `${(layer.params / 1e6).toFixed(2)}M` : "op"}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="lg:col-span-6 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-[#e9edf5] dark:border-slate-800 space-y-4">
-                    {selectedLayerObj ? (
-                      <>
-                        <div className="text-xs font-bold uppercase text-[#6378ec]">{selectedLayerObj.type}</div>
-                        <h3 className="text-xl font-extrabold">{selectedLayerObj.name}</h3>
-                        <p className="text-xs text-[#55637e] dark:text-slate-300 leading-relaxed">{selectedLayerObj.description}</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
-                          <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] text-[#8c98ad]">Input Shape</div><div className="font-bold mt-0.5">{selectedLayerObj.input_shape}</div></div>
-                          <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] text-[#8c98ad]">Output Shape</div><div className="font-bold mt-0.5">{selectedLayerObj.output_shape}</div></div>
-                        </div>
-                        <div className="p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono text-xs">{selectedLayerObj.equation}</div>
-                        <div className="text-xs"><span className="text-[#8c98ad]">Source file:</span> <code className="font-mono font-bold text-[#6378ec]">{selectedLayerObj.source_file}</code></div>
-                      </>
-                    ) : (
-                      <div className="text-xs text-[#8c98ad]">Select a module to inspect.</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 4, 5, 6. TRAINING & MONITOR */}
+            {/* 3, 4, 5. TRAINING & MONITOR */}
             {activeTab === "stage1" && <TrainingPanels mode="stage1" activeRunId={activeRunId} />}
             {activeTab === "stage2" && <TrainingPanels mode="stage2" activeRunId={activeRunId} />}
             {activeTab === "monitor" && <TrainingPanels mode="monitor" activeRunId={activeRunId} />}
@@ -689,17 +625,9 @@ export const ResearchWorkstation: React.FC = () => {
               </div>
             )}
 
-            {/* 10..14 EVALUATION, ABLATIONS, SUBGROUPS, UNCERTAINTY, BASELINES */}
-            {(activeTab === "evaluation" || activeTab === "ablations" || activeTab === "subgroups" || activeTab === "uncertainty" || activeTab === "baselines") && (
+            {/* 9..12 EVALUATION, ABLATIONS, SUBGROUPS, UNCERTAINTY */}
+            {(activeTab === "evaluation" || activeTab === "ablations" || activeTab === "subgroups" || activeTab === "uncertainty") && (
               <AnalyticsPanels mode={activeTab} activeRunId={activeRunId} split={evalSplit} onSplitChange={setEvalSplit} />
-            )}
-
-            {/* 15. PAPER EXPORT */}
-            {activeTab === "export" && (
-              <ExperimentsAndExportPanels
-                activeRunId={activeRunId}
-                split={evalSplit}
-              />
             )}
           </main>
         </div>

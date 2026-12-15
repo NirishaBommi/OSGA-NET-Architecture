@@ -1,0 +1,23 @@
+{
+  "experiment": "osga_multiscale_template",
+  "description": "Multi-scale FPN+CoordConv 13-landmark detector with orientation-aware template pseudo-supervision (RTX 2050 4GB safe)",
+  "model": "osga",
+  "variant": "full",
+  "heat_mode": "multiscale",
+  "landmark_source": "template",
+  "img_size": 384,
+  "batch_size": 8,
+  "accum_steps": 4,
+  "epochs1": 10,
+  "epochs2": 30,
+  "lr": 0.00015,
+  "backbone_lr_mult": 0.1,
+  "weight_decay": 0.0001,
+  "kl_weight": 1.0,
+  "lam": 0.3,
+  "coord_loss_weight": 0.5,
+  "sigma": 6.0,
+  "patience": 10,
+  "amp": true,
+  "seed": 42
+}

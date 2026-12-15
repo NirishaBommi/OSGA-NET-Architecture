@@ -128,32 +128,6 @@ export const DatasetExplorerPanel: React.FC<Props> = ({ onSelectForXai }) => {
         ))}
       </div>
 
-      {/* Paper Table II Reference Breakdown */}
-      {summary?.paper_reference && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-[#e9edf5] dark:border-slate-800 shadow-xs">
-          <div className="text-[11px] font-bold text-[#8c98ad] uppercase tracking-wider mb-3">
-            Paper Table II Reference · Published RSNA Cohort ({summary.paper_reference.total?.total?.toLocaleString()} Total)
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/60">
-              <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Official Training</div>
-              <div className="text-base font-extrabold text-[#1a253c] dark:text-slate-100 mt-0.5">{summary.paper_reference.train?.total?.toLocaleString()}</div>
-              <div className="text-[11px] text-[#78859b]">M: {summary.paper_reference.train?.male?.toLocaleString()} (54.2%) · F: {summary.paper_reference.train?.female?.toLocaleString()} (45.8%) · On Disk (Labeled)</div>
-            </div>
-            <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/60">
-              <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Official Validation</div>
-              <div className="text-base font-extrabold text-[#1a253c] dark:text-slate-100 mt-0.5">{summary.paper_reference.val?.total?.toLocaleString()}</div>
-              <div className="text-[11px] text-[#78859b]">M: {summary.paper_reference.val?.male?.toLocaleString()} (54.2%) · F: {summary.paper_reference.val?.female?.toLocaleString()} (45.8%) · Absent on disk (active val uses {summary?.splits?.val?.count?.toLocaleString() ?? 1262})</div>
-            </div>
-            <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/60">
-              <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Official Kaggle Test</div>
-              <div className="text-base font-extrabold text-[#1a253c] dark:text-slate-100 mt-0.5">{summary.paper_reference.test?.total?.toLocaleString()}</div>
-              <div className="text-[11px] text-[#78859b]">M: {summary.paper_reference.test?.male?.toLocaleString()} (50.0%) · F: {summary.paper_reference.test?.female?.toLocaleString()} (50.0%) · On Disk ({summary?.raw_test_info?.images_present ?? 200} PNGs, Labels Absent)</div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Charts: Age Histogram + Split Sex Distribution */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 shadow-xs">

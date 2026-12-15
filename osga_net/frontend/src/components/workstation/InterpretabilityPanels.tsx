@@ -7,18 +7,27 @@ import { fetchDatasetSamples, fetchLandmarksInspection, fetchGraphAttention } fr
 const ANAT_DISPLAY: Record<string, string> = {
   radius_distal: "0. Distal Radius",
   ulna_distal: "1. Distal Ulna",
-  carpal_scaphoid_lunate: "2. Carpal (Radial/Scaphoid-Lunate)",
-  carpal_capitate: "3. Carpal (Central/Capitate)",
-  carpal_hamate: "4. Carpal (Hamate)",
-  carpal_triquetrum: "5. Carpal (Ulnar/Triquetrum)",
-  mc1_epiphysis: "6. Metacarpal I",
-  mc2_epiphysis: "7. Metacarpal II",
-  mc3_epiphysis: "8. Metacarpal III",
-  mc4_epiphysis: "9. Metacarpal IV",
-  mc5_epiphysis: "10. Metacarpal V",
-  phalanx_thumb_prox: "11. Phalanx Thumb (Prox.)",
-  phalanx_mid_prox: "12. Phalanx Middle (Prox.)",
+  carpal_scaphoid_lunate: "2. Scaphoid-Lunate Region",
+  carpal_capitate: "3. Capitate",
+  carpal_hamate: "4. Hamate",
+  carpal_triquetrum: "5. Triquetrum",
+  mc1_epiphysis: "6. First Metacarpal Epiphysis",
+  mc2_epiphysis: "7. Second Metacarpal Epiphysis",
+  mc3_epiphysis: "8. Third Metacarpal Epiphysis",
+  mc4_epiphysis: "9. Fourth Metacarpal Epiphysis",
+  mc5_epiphysis: "10. Fifth Metacarpal Epiphysis",
+  phalanx_thumb_prox: "11. Thumb Proximal Phalanx",
+  phalanx_mid_prox: "12. Middle Finger Proximal Phalanx",
 };
+
+const LANDMARK_COLORS = [
+  "#ef4444", "#f97316",
+  "#f59e0b", "#eab308", "#84cc16", "#22c55e",
+  "#10b981", "#14b8a6", "#06b6d4", "#0ea5e9", "#3b82f6",
+  "#8b5cf6", "#ec4899",
+];
+
+type LandmarkViewMode = "orig" | "individual" | "combined" | "gt_vs_pred" | "pseudo_vs_pred" | "charts";
 
 interface Props {
   mode: "landmarks" | "graph";
@@ -29,6 +38,9 @@ interface Props {
 export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, initialSampleId }) => {
   const [sampleId, setSampleId] = useState(initialSampleId || "");
   const [sexOverride, setSexOverride] = useState<string>("");
+  const [normalizeOrient, setNormalizeOrient] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<LandmarkViewMode>("combined");
+  const [selectedLmIdx, setSelectedLmIdx] = useState<number>(0);
   const [opacity, setOpacity] = useState(0.55);
   const [zoom, setZoom] = useState(1.0);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -53,8 +65,8 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
   const activeId = sampleId || initialSampleId || testSamples?.samples?.[0]?.id || "";
 
   const { data: lmData, isLoading: loadingLm, error: lmError } = useQuery({
-    queryKey: ["landmarksInspect", activeId, activeRunId, sexOverride],
-    queryFn: () => fetchLandmarksInspection(activeId, activeRunId, sexOverride || undefined),
+    queryKey: ["landmarksInspect", activeId, activeRunId, sexOverride, normalizeOrient],
+    queryFn: () => fetchLandmarksInspection(activeId, activeRunId, sexOverride || undefined, normalizeOrient),
     enabled: mode === "landmarks" && !!activeId,
   });
 
@@ -166,136 +178,380 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
       {/* LANDMARK VISUALIZATION VIEW */}
       {mode === "landmarks" && (
         <>
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-[#e9edf5] dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div className="flex items-center gap-3">
-              <span className="font-bold text-[#55637e] dark:text-slate-300 flex items-center gap-1"><Sliders className="w-3.5 h-3.5" /> Heatmap Opacity</span>
-              <input type="range" min={0} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="w-28" />
-              <span className="font-mono">{Math.round(opacity * 100)}%</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))} className="p-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700"><ZoomOut className="w-4 h-4" /></button>
-              <span className="font-mono font-bold">{zoom.toFixed(2)}×</span>
-              <button type="button" onClick={() => setZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))} className="p-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700"><ZoomIn className="w-4 h-4" /></button>
-              <button type="button" onClick={() => setPan((p) => ({ ...p, x: p.x - 20 }))} className="px-2 py-1 rounded-lg border border-[#e2e8f0] dark:border-slate-700">←</button>
-              <button type="button" onClick={() => setPan((p) => ({ ...p, x: p.x + 20 }))} className="px-2 py-1 rounded-lg border border-[#e2e8f0] dark:border-slate-700">→</button>
-              <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} className="p-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700"><RotateCcw className="w-4 h-4" /></button>
-              <label className="flex items-center gap-1.5 ml-2 cursor-pointer font-semibold">
-                <input type="checkbox" checked={showPseudo} onChange={(e) => setShowPseudo(e.target.checked)} />
-                Show Otsu Pseudo-Landmarks
+          {/* Mode & View Controls */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-[#e9edf5] dark:border-slate-800 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: "orig", label: "A. Original X-ray (13 Colors)" },
+                  { id: "individual", label: "B. Individual Heatmap" },
+                  { id: "combined", label: "C. Combined Heatmap" },
+                  { id: "gt_vs_pred", label: "D. Ground Truth vs Pred" },
+                  { id: "pseudo_vs_pred", label: "E. Pseudo vs Pred" },
+                  { id: "charts", label: "F. Dispersion & Error" },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setViewMode(m.id as LandmarkViewMode)}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition ${viewMode === m.id ? "bg-[#6378ec] text-white" : "bg-[#f7f9fd] dark:bg-slate-800 text-[#55637e] dark:text-slate-300"}`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-[#55637e] dark:text-slate-300">
+                <input type="checkbox" checked={normalizeOrient} onChange={(e) => setNormalizeOrient(e.target.checked)} />
+                Auto-Align Orientation
               </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[#f0f2f8] dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <span className="font-bold text-[#55637e] dark:text-slate-300 flex items-center gap-1"><Sliders className="w-3.5 h-3.5" /> Heatmap Opacity</span>
+                <input type="range" min={0} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="w-28" />
+                <span className="font-mono">{Math.round(opacity * 100)}%</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))} className="p-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700"><ZoomOut className="w-4 h-4" /></button>
+                <span className="font-mono font-bold">{zoom.toFixed(2)}×</span>
+                <button type="button" onClick={() => setZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))} className="p-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700"><ZoomIn className="w-4 h-4" /></button>
+                <button type="button" onClick={() => setPan((p) => ({ ...p, x: p.x - 20 }))} className="px-2 py-1 rounded-lg border border-[#e2e8f0] dark:border-slate-700">←</button>
+                <button type="button" onClick={() => setPan((p) => ({ ...p, x: p.x + 20 }))} className="px-2 py-1 rounded-lg border border-[#e2e8f0] dark:border-slate-700">→</button>
+                <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} className="p-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700"><RotateCcw className="w-4 h-4" /></button>
+                <label className="flex items-center gap-1.5 ml-2 cursor-pointer font-semibold">
+                  <input type="checkbox" checked={showPseudo} onChange={(e) => setShowPseudo(e.target.checked)} />
+                  Show Otsu Pseudo-Landmarks (×)
+                </label>
+              </div>
             </div>
           </div>
 
           {loadingLm || !lmData ? (
-            <div className="p-12 text-center text-xs text-[#8c98ad]">Extracting 13 landmark heatmaps from {activeRunId}...</div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Side-by-side Original vs Overlay */}
-              <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="text-xs font-bold mb-2 text-[#55637e] dark:text-slate-300">Original Preprocessed CLAHE ({lmData.img_size}×{lmData.img_size})</div>
-                  <div className="bg-black rounded-xl overflow-hidden aspect-square flex items-center justify-center relative">
-                    <img
-                      src={lmData.clahe_b64}
-                      alt="Original"
-                      style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }}
-                      className="w-full h-full object-contain transition-transform"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs font-bold mb-2 text-[#55637e] dark:text-slate-300">Combined Heatmap & Landmark Overlay</div>
-                  <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
-                    <img
-                      src={lmData.clahe_b64}
-                      alt="X-ray"
-                      style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }}
-                      className="absolute inset-0 w-full h-full object-contain transition-transform"
-                    />
-                    {lmData.composite_heatmap_b64 && (
-                      <img
-                        src={lmData.composite_heatmap_b64}
-                        alt="Heatmap"
-                        style={{ opacity, transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }}
-                        className="absolute inset-0 w-full h-full object-contain transition-transform"
-                      />
-                    )}
-                    <svg
-                      viewBox="0 0 100 100"
-                      style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }}
-                      className="absolute inset-0 w-full h-full pointer-events-none transition-transform"
-                    >
-                      {(lmData.nodes || []).map((n: any) => visibleNodes[n.node_id] && (
-                        <g key={n.node_id}>
-                          {showPseudo && (
-                            <g transform={`translate(${n.pseudo_x_norm * 100}, ${n.pseudo_y_norm * 100})`}>
-                              <line x1="-1.5" y1="-1.5" x2="1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.6" />
-                              <line x1="1.5" y1="-1.5" x2="-1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.6" />
-                            </g>
-                          )}
-                          {n.x_norm !== null && (
-                            <>
-                              <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={1.8} fill="rgba(249,115,22,0.8)" stroke="#fff" strokeWidth="0.5" />
-                              <text x={n.x_norm * 100 + 2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.2" fontWeight="bold">{n.node_id}</text>
-                            </>
-                          )}
-                        </g>
-                      ))}
-                    </svg>
-                  </div>
-                </div>
-              </div>
+            <div className="p-12 text-center text-xs text-[#8c98ad]">Extracting 13 landmark heatmaps & quality metrics from {activeRunId}...</div>
+          ) : (() => {
+            const nodes = lmData.nodes || [];
+            const channels = lmData.heatmap_channels || [];
+            const origW = lmData.orig_size?.[0] || lmData.img_size || 384;
+            const origH = lmData.orig_size?.[1] || lmData.img_size || 384;
+            const selNode = nodes[selectedLmIdx] || nodes[0];
+            const selChannel = channels[selectedLmIdx] || channels[0];
+            const chartData = nodes.map((n: any) => ({
+              name: `${n.node_id}`,
+              label: n.display_name || n.name,
+              spreadPct: n.spatial_std_norm != null ? Number((n.spatial_std_norm * 100).toFixed(2)) : 0,
+              rawPeak: n.raw_peak_activation != null ? Number(n.raw_peak_activation.toFixed(3)) : 0,
+              errPx: n.localization_error_px != null ? Number(n.localization_error_px.toFixed(2)) : 0,
+            }));
 
-              {/* Individual 13 Region Toggles & Confidences */}
-              <div className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#55637e] dark:text-slate-300">13 Anatomical Landmarks</h3>
-                  <div className="flex gap-2 text-[11px]">
-                    <button type="button" onClick={() => toggleAllNodes(true)} className="text-[#6378ec] font-bold">All</button>
-                    <button type="button" onClick={() => toggleAllNodes(false)} className="text-[#8c98ad]">None</button>
-                  </div>
-                </div>
-                <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1 text-xs">
-                  {(lmData.nodes || []).map((n: any) => (
-                    <div
-                      key={n.node_id}
-                      onClick={() => setVisibleNodes((prev) => ({ ...prev, [n.node_id]: !prev[n.node_id] }))}
-                      className={`p-2 rounded-xl border cursor-pointer flex items-center justify-between ${visibleNodes[n.node_id] ? "border-[#d8e0f5] bg-[#f7f9fd] dark:bg-slate-800/70 dark:border-slate-700" : "border-transparent opacity-50"}`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {visibleNodes[n.node_id] ? <Eye className="w-3.5 h-3.5 text-[#6378ec]" /> : <EyeOff className="w-3.5 h-3.5" />}
-                        <div className="truncate">
-                          <div className="font-bold truncate">{ANAT_DISPLAY[n.name] || n.name}</div>
-                          <div className="text-[10px] font-mono text-[#8c98ad]">
-                            Pred ({n.x_norm?.toFixed(2) ?? "—"}, {n.y_norm?.toFixed(2) ?? "—"}) · Wt {n.readout_weight?.toFixed(3)}
+            return (
+              <div className="space-y-6">
+                {/* Main Viewer + 13 Landmark Legend */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800">
+                    {/* MODE A: Original X-ray with exact pixel coordinates */}
+                    {viewMode === "orig" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <div className="text-xs font-bold mb-2 text-[#55637e] dark:text-slate-300">Original Hand X-ray ({origW}×{origH}px) — 13 Colored Landmarks</div>
+                          <div className="bg-black rounded-xl overflow-hidden flex items-center justify-center p-1 aspect-square">
+                            <div className="relative max-w-full max-h-full" style={{ aspectRatio: `${origW} / ${origH}`, height: origH >= origW ? "100%" : "auto", width: origW > origH ? "100%" : "auto", transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }}>
+                              <img src={lmData.orig_b64 || lmData.clahe_b64} alt="Original Radiograph" className="w-full h-full object-fill block" />
+                              <svg viewBox={`0 0 ${origW} ${origH}`} className="absolute inset-0 w-full h-full">
+                                {nodes.map((n: any) => visibleNodes[n.node_id] && n.x_orig_px != null && (
+                                  <g key={n.node_id} onClick={() => setSelectedLmIdx(n.node_id)} className="cursor-pointer">
+                                    <circle
+                                      cx={n.x_orig_px}
+                                      cy={n.y_orig_px}
+                                      r={Math.max(origW, origH) * (selectedLmIdx === n.node_id ? 0.017 : 0.012)}
+                                      fill={n.color || LANDMARK_COLORS[n.node_id]}
+                                      fillOpacity={0.85}
+                                      stroke="#ffffff"
+                                      strokeWidth={Math.max(origW, origH) * 0.003}
+                                    />
+                                    <text x={n.x_orig_px + Math.max(origW, origH) * 0.016} y={n.y_orig_px + Math.max(origW, origH) * 0.008} fill="#fef08a" fontSize={Math.max(origW, origH) * 0.025} fontWeight="bold">
+                                      {n.node_id}
+                                    </text>
+                                  </g>
+                                ))}
+                              </svg>
+                            </div>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold mb-2 text-[#55637e] dark:text-slate-300">Preprocessed Model Input ({lmData.img_size}×{lmData.img_size} CLAHE)</div>
+                          <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
+                            <img src={lmData.clahe_b64} alt="Preprocessed" style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="w-full h-full object-contain" />
+                            <svg viewBox="0 0 100 100" style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="absolute inset-0 w-full h-full">
+                              {nodes.map((n: any) => visibleNodes[n.node_id] && n.x_norm != null && (
+                                <g key={n.node_id} onClick={() => setSelectedLmIdx(n.node_id)} className="cursor-pointer">
+                                  <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={selectedLmIdx === n.node_id ? 2.4 : 1.7} fill={n.color || LANDMARK_COLORS[n.node_id]} stroke="#fff" strokeWidth={0.5} />
+                                  <text x={n.x_norm * 100 + 2.2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.1" fontWeight="bold">{n.node_id}</text>
+                                </g>
+                              ))}
+                            </svg>
                           </div>
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
-                        {n.confidence !== null ? n.confidence.toFixed(2) : "—"}
-                      </span>
+                    )}
+
+                    {/* MODE B: Individual Clicked Landmark Heatmap & Definition */}
+                    {viewMode === "individual" && selNode && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-center">
+                        <div>
+                          <div className="text-xs font-bold mb-2 flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full inline-block" style={{ backgroundColor: selNode.color || LANDMARK_COLORS[selNode.node_id] }} />
+                            <span>#{selNode.node_id}: {selNode.display_name || selNode.name} — Isolated Channel Activation</span>
+                          </div>
+                          <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
+                            {selChannel?.overlay_b64 && <img src={selChannel.overlay_b64} alt={selNode.name} className="w-full h-full object-contain" />}
+                            <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full pointer-events-none">
+                              {selNode.x_norm != null && (
+                                <>
+                                  <circle cx={selNode.x_norm * 100} cy={selNode.y_norm * 100} r={3.2} fill="none" stroke="#ffffff" strokeWidth={0.9} />
+                                  <circle cx={selNode.x_norm * 100} cy={selNode.y_norm * 100} r={1.6} fill={selNode.color || LANDMARK_COLORS[selNode.node_id]} />
+                                </>
+                              )}
+                              {showPseudo && selNode.pseudo_x_norm != null && (
+                                <g transform={`translate(${selNode.pseudo_x_norm * 100}, ${selNode.pseudo_y_norm * 100})`}>
+                                  <line x1="-2" y1="-2" x2="2" y2="2" stroke="#22d3ee" strokeWidth="0.7" />
+                                  <line x1="2" y1="-2" x2="-2" y2="2" stroke="#22d3ee" strokeWidth="0.7" />
+                                </g>
+                              )}
+                            </svg>
+                          </div>
+                        </div>
+                        <div className="space-y-3 text-xs">
+                          <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800 space-y-1">
+                            <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Anatomical Definition</div>
+                            <div className="font-bold text-sm">{selNode.display_name} (<code className="font-mono">{selNode.name}</code>)</div>
+                            <p className="text-[#55637e] dark:text-slate-300 leading-relaxed">{selNode.anatomical_definition}</p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 font-mono">
+                            <div className="p-2.5 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] font-sans text-[#8c98ad]">Normalized [0,1]</div><div className="font-bold">({selNode.x_norm?.toFixed(4)}, {selNode.y_norm?.toFixed(4)})</div></div>
+                            <div className="p-2.5 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] font-sans text-[#8c98ad]">Original Pixels</div><div className="font-bold">({selNode.x_orig_px}px, {selNode.y_orig_px}px)</div></div>
+                            <div className="p-2.5 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] font-sans text-[#8c98ad]">Spatial Spread (σ_xy)</div><div className="font-bold">{selNode.spatial_std_norm ?? "—"}</div></div>
+                            <div className="p-2.5 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] font-sans text-[#8c98ad]">Raw Peak (Uncalibrated)</div><div className="font-bold">{selNode.raw_peak_activation ?? "—"}</div></div>
+                            <div className="p-2.5 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] font-sans text-[#8c98ad]">Spatial Entropy</div><div className="font-bold">{selNode.entropy_norm ?? "—"}</div></div>
+                            <div className="p-2.5 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[10px] font-sans text-[#8c98ad]">GAT Readout Weight</div><div className="font-bold">{selNode.readout_weight?.toFixed(4)}</div></div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* MODE C: Combined Heatmap Overlay */}
+                    {viewMode === "combined" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <div className="text-xs font-bold mb-2 text-[#55637e] dark:text-slate-300">Preprocessed CLAHE ({lmData.img_size}×{lmData.img_size})</div>
+                          <div className="bg-black rounded-xl overflow-hidden aspect-square flex items-center justify-center relative">
+                            <img src={lmData.clahe_b64} alt="Original CLAHE" style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="w-full h-full object-contain transition-transform" />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold mb-2 text-[#55637e] dark:text-slate-300">Combined Heatmap & 13-Color Predictions</div>
+                          <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
+                            <img src={lmData.clahe_b64} alt="X-ray" style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="absolute inset-0 w-full h-full object-contain transition-transform" />
+                            {lmData.composite_heatmap_b64 && (
+                              <img src={lmData.composite_heatmap_b64} alt="Heatmap" style={{ opacity, transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="absolute inset-0 w-full h-full object-contain transition-transform" />
+                            )}
+                            <svg viewBox="0 0 100 100" style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="absolute inset-0 w-full h-full transition-transform">
+                              {nodes.map((n: any) => visibleNodes[n.node_id] && (
+                                <g key={n.node_id} onClick={() => setSelectedLmIdx(n.node_id)} className="cursor-pointer">
+                                  {showPseudo && (
+                                    <g transform={`translate(${n.pseudo_x_norm * 100}, ${n.pseudo_y_norm * 100})`}>
+                                      <line x1="-1.5" y1="-1.5" x2="1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.6" />
+                                      <line x1="1.5" y1="-1.5" x2="-1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.6" />
+                                    </g>
+                                  )}
+                                  {n.x_norm !== null && (
+                                    <>
+                                      <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={selectedLmIdx === n.node_id ? 2.4 : 1.8} fill={n.color || LANDMARK_COLORS[n.node_id]} fillOpacity={0.9} stroke="#fff" strokeWidth="0.55" />
+                                      <text x={n.x_norm * 100 + 2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.2" fontWeight="bold">{n.node_id}</text>
+                                    </>
+                                  )}
+                                </g>
+                              ))}
+                            </svg>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* MODE D: Expert Ground Truth vs Prediction (ONLY when CSV GT exists) */}
+                    {viewMode === "gt_vs_pred" && (
+                      lmData.ground_truth_available ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                          <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
+                            <img src={lmData.clahe_b64} alt="GT vs Pred" className="w-full h-full object-contain" />
+                            <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+                              {nodes.map((n: any) => visibleNodes[n.node_id] && n.gt_x_norm != null && n.x_norm != null && (
+                                <g key={n.node_id}>
+                                  <line x1={n.gt_x_norm * 100} y1={n.gt_y_norm * 100} x2={n.x_norm * 100} y2={n.y_norm * 100} stroke="#facc15" strokeWidth="0.55" strokeDasharray="1.2,1.2" />
+                                  <rect x={n.gt_x_norm * 100 - 1.3} y={n.gt_y_norm * 100 - 1.3} width="2.6" height="2.6" fill="#10b981" stroke="#fff" strokeWidth="0.4" />
+                                  <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={1.6} fill={n.color || LANDMARK_COLORS[n.node_id]} stroke="#fff" strokeWidth="0.45" />
+                                </g>
+                              ))}
+                            </svg>
+                          </div>
+                          <div className="max-h-96 overflow-y-auto text-xs font-mono">
+                            <table className="w-full text-left">
+                              <thead className="text-[10px] uppercase text-[#8c98ad] border-b"><tr><th className="py-1.5">Joint</th><th>GT px</th><th>Pred px</th><th>Err (px)</th></tr></thead>
+                              <tbody className="divide-y">
+                                {nodes.map((n: any) => (
+                                  <tr key={n.node_id}><td className="py-1 font-sans">{n.node_id}: {n.display_name}</td><td>{n.gt_x_orig_px ?? "—"}, {n.gt_y_orig_px ?? "—"}</td><td>{n.x_orig_px}, {n.y_orig_px}</td><td className="font-bold">{n.localization_error_px ?? "—"}</td></tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-8 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 space-y-2">
+                          <div className="font-bold text-sm">Expert Ground-Truth Annotations Unavailable for Case #{activeId}</div>
+                          <p>Official RSNA Pediatric Bone Age radiographs do not include radiologist landmark coordinates. OSGA-Net never substitutes Otsu template pseudo-labels as anatomical ground truth.</p>
+                          <p>To enable Ground Truth vs. Prediction metrics, populate <code className="font-mono">data/landmark_annotations.csv</code> using <code className="font-mono">data/landmark_annotations_template.csv</code>. You can inspect weak pseudo-label shifts right now under <strong>E. Pseudo vs Pred</strong>.</p>
+                        </div>
+                      )
+                    )}
+
+                    {/* MODE E: Template Pseudo-Landmark vs Model Prediction */}
+                    {viewMode === "pseudo_vs_pred" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                        <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
+                          <img src={lmData.clahe_b64} alt="Pseudo vs Pred" className="w-full h-full object-contain" />
+                          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+                            {nodes.map((n: any) => visibleNodes[n.node_id] && n.x_norm != null && (
+                              <g key={n.node_id} onClick={() => setSelectedLmIdx(n.node_id)} className="cursor-pointer">
+                                <line x1={n.pseudo_x_norm * 100} y1={n.pseudo_y_norm * 100} x2={n.x_norm * 100} y2={n.y_norm * 100} stroke="#38bdf8" strokeWidth="0.55" strokeDasharray="1.5,1" />
+                                <g transform={`translate(${n.pseudo_x_norm * 100}, ${n.pseudo_y_norm * 100})`}>
+                                  <line x1="-1.5" y1="-1.5" x2="1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.65" />
+                                  <line x1="1.5" y1="-1.5" x2="-1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.65" />
+                                </g>
+                                <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={1.8} fill={n.color || LANDMARK_COLORS[n.node_id]} stroke="#fff" strokeWidth="0.45" />
+                              </g>
+                            ))}
+                          </svg>
+                        </div>
+                        <div className="max-h-96 overflow-y-auto text-[11px] font-mono">
+                          <div className="font-sans text-xs font-bold mb-2">Model Prediction (○) vs Weak Otsu Pseudo-Prior (×)</div>
+                          <table className="w-full text-left">
+                            <thead className="text-[10px] uppercase text-[#8c98ad] border-b"><tr><th className="py-1">Joint</th><th>Pseudo</th><th>Predicted</th><th>Shift</th></tr></thead>
+                            <tbody className="divide-y">
+                              {nodes.map((n: any) => {
+                                const shift = n.x_norm != null ? Math.hypot(n.x_norm - n.pseudo_x_norm, n.y_norm - n.pseudo_y_norm) : null;
+                                return (
+                                  <tr key={n.node_id}>
+                                    <td className="py-1 font-sans truncate">{n.node_id}: {n.display_name}</td>
+                                    <td>({n.pseudo_x_norm.toFixed(2)}, {n.pseudo_y_norm.toFixed(2)})</td>
+                                    <td>({n.x_norm?.toFixed(2) ?? "—"}, {n.y_norm?.toFixed(2) ?? "—"})</td>
+                                    <td>{shift != null ? `${(shift * 100).toFixed(1)}%` : "—"}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* MODE F: Spatial Dispersion & Raw Activation Charts */}
+                    {viewMode === "charts" && (
+                      <div className="space-y-4">
+                        <div className="text-xs font-bold">Spatial Dispersion (σ_xy %) & Uncalibrated Raw Peak Activation Across 13 Landmarks</div>
+                        <div className="h-64">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={chartData}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.4} />
+                              <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                              <YAxis tick={{ fontSize: 10 }} />
+                              <Tooltip />
+                              <Legend wrapperStyle={{ fontSize: 11 }} />
+                              <Bar dataKey="spreadPct" name="Spatial Spread σ_xy (%)" fill="#6378ec" />
+                              <Bar dataKey="rawPeak" name="Raw Peak (Uncalibrated)" fill="#f97316" />
+                              {lmData.ground_truth_available && <Bar dataKey="errPx" name="GT Error (px)" fill="#ef4444" />}
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Individual 13 Region Color Legend, Toggles & Coords */}
+                  <div className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#55637e] dark:text-slate-300">13 Anatomical Landmarks</h3>
+                      <div className="flex gap-2 text-[11px]">
+                        <button type="button" onClick={() => toggleAllNodes(true)} className="text-[#6378ec] font-bold">All</button>
+                        <button type="button" onClick={() => toggleAllNodes(false)} className="text-[#8c98ad]">None</button>
+                      </div>
                     </div>
-                  ))}
+                    <div className="text-[10px] text-[#8c98ad]">Click any region to inspect its isolated heatmap & anatomical definition.</div>
+                    <div className="space-y-1.5 max-h-[26rem] overflow-y-auto pr-1 text-xs">
+                      {nodes.map((n: any) => (
+                        <div
+                          key={n.node_id}
+                          onClick={() => { setSelectedLmIdx(n.node_id); setViewMode("individual"); }}
+                          className={`p-2 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${selectedLmIdx === n.node_id ? "border-[#6378ec] bg-[#edf0ff]/70 dark:bg-indigo-950/40" : visibleNodes[n.node_id] ? "border-[#e9edf5] bg-[#f7f9fd] dark:bg-slate-800/70 dark:border-slate-700" : "border-transparent opacity-50"}`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); setVisibleNodes((prev) => ({ ...prev, [n.node_id]: !prev[n.node_id] })); }}
+                              className="p-0.5"
+                              title="Toggle visibility"
+                            >
+                              {visibleNodes[n.node_id] ? <Eye className="w-3.5 h-3.5 text-[#6378ec]" /> : <EyeOff className="w-3.5 h-3.5 text-[#8c98ad]" />}
+                            </button>
+                            <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: n.color || LANDMARK_COLORS[n.node_id] }} />
+                            <div className="truncate">
+                              <div className="font-bold truncate">{n.node_id}. {n.display_name || n.name}</div>
+                              <div className="text-[10px] font-mono text-[#8c98ad]">
+                                norm ({n.x_norm?.toFixed(2) ?? "—"}, {n.y_norm?.toFixed(2) ?? "—"}) · orig ({n.x_orig_px ?? "—"}, {n.y_orig_px ?? "—"})
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right font-mono flex-shrink-0">
+                            <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300" title="Uncalibrated raw heatmap peak activation">
+                              pk {n.raw_peak_activation != null ? n.raw_peak_activation.toFixed(2) : "—"}
+                            </div>
+                            <div className="text-[9px] text-[#8c98ad]">σ {n.spatial_std_norm != null ? n.spatial_std_norm.toFixed(3) : "—"}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 13 Individual Channel Heatmaps */}
+                  {channels.length > 0 && (
+                    <div className="lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800">
+                      <h3 className="text-sm font-bold text-[#1a253c] dark:text-slate-100 mb-3">
+                        Per-Channel Heatmap Activations ({lmData.heatmap_shape?.join("×")}) — Raw Peaks Are Uncalibrated
+                      </h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
+                        {channels.map((ch: any) => (
+                          <div
+                            key={ch.node_id}
+                            onClick={() => { setSelectedLmIdx(ch.node_id); setViewMode("individual"); }}
+                            style={{ borderColor: selectedLmIdx === ch.node_id ? (ch.color || LANDMARK_COLORS[ch.node_id]) : undefined }}
+                            className={`rounded-xl border-2 p-2 text-center space-y-1 cursor-pointer transition ${selectedLmIdx === ch.node_id ? "shadow-sm" : "border-[#e9edf5] dark:border-slate-800"}`}
+                          >
+                            <img src={ch.overlay_b64} alt={ch.name} className="w-full aspect-square object-cover rounded-lg bg-black" />
+                            <div className="text-[10px] font-bold truncate flex items-center justify-center gap-1">
+                              <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ backgroundColor: ch.color || LANDMARK_COLORS[ch.node_id] }} />
+                              <span className="truncate">{ch.node_id}: {ch.display_name || ch.name}</span>
+                            </div>
+                            <div className="text-[10px] font-mono text-[#8c98ad]">
+                              Raw Pk: {ch.raw_peak_activation ?? ch.peak_intensity} · σ {ch.spatial_std_norm ?? "—"}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-
-              {/* 13 Individual Channel Heatmaps */}
-              {lmData.heatmap_channels?.length > 0 && (
-                <div className="lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800">
-                  <h3 className="text-sm font-bold text-[#1a253c] dark:text-slate-100 mb-3">Per-Channel Heatmap Activations ({lmData.heatmap_shape?.join("×")})</h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
-                    {lmData.heatmap_channels.map((ch: any) => (
-                      <div key={ch.node_id} className="rounded-xl border border-[#e9edf5] dark:border-slate-800 p-2 text-center space-y-1">
-                        <img src={ch.overlay_b64} alt={ch.name} className="w-full aspect-square object-cover rounded-lg bg-black" />
-                        <div className="text-[10px] font-bold truncate">{ch.node_id}: {ch.name}</div>
-                        <div className="text-[10px] font-mono text-[#8c98ad]">Peak: {ch.peak_intensity}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+            );
+          })()}
         </>
       )}
 

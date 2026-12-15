@@ -53,23 +53,64 @@ class GATLayer(nn.Module):
         return self.norm(F.elu(out + self.res(x))), a
 
 
+def _make_coord_grid(B: int, H: int, W: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
+    xs = torch.linspace(-1.0, 1.0, W, device=device, dtype=dtype)
+    ys = torch.linspace(-1.0, 1.0, H, device=device, dtype=dtype)
+    gy, gx = torch.meshgrid(ys, xs, indexing="ij")
+    grid = torch.stack([gx, gy], dim=0).unsqueeze(0).expand(B, -1, -1, -1)
+    return grid
+
+
+class MultiScaleLandmarkHead(nn.Module):
+    """Top-down FPN + CoordConv anatomical heatmap detector tapping EfficientNetV2-S strides 8, 16, and 32."""
+
+    def __init__(self, c3_ch: int = 64, c4_ch: int = 160, c5_ch: int = 1280, fp_dim: int = 192, num_nodes: int = NUM_NODES):
+        super().__init__()
+        self.lat5 = nn.Conv2d(c5_ch, fp_dim, 1)
+        self.lat4 = nn.Conv2d(c4_ch, fp_dim, 1)
+        self.lat3 = nn.Conv2d(c3_ch, fp_dim, 1)
+        self.smooth5 = nn.Sequential(nn.Conv2d(fp_dim, fp_dim, 3, padding=1, bias=False), nn.BatchNorm2d(fp_dim), nn.ReLU(True))
+        self.smooth4 = nn.Sequential(nn.Conv2d(fp_dim, fp_dim, 3, padding=1, bias=False), nn.BatchNorm2d(fp_dim), nn.ReLU(True))
+        self.smooth3 = nn.Sequential(nn.Conv2d(fp_dim, fp_dim, 3, padding=1, bias=False), nn.BatchNorm2d(fp_dim), nn.ReLU(True))
+        self.decoder = nn.Sequential(
+            nn.Conv2d(fp_dim + 2, 128, 3, padding=1, bias=False), nn.BatchNorm2d(128), nn.ReLU(True),
+            nn.Conv2d(128, 128, 3, padding=1, bias=False), nn.BatchNorm2d(128), nn.ReLU(True),
+            nn.Conv2d(128, num_nodes, 1),
+        )
+
+    def forward(self, c3: torch.Tensor, c4: torch.Tensor, c5: torch.Tensor) -> torch.Tensor:
+        p5 = self.smooth5(self.lat5(c5))
+        p4 = self.smooth4(self.lat4(c4) + F.interpolate(p5, size=c4.shape[-2:], mode="bilinear", align_corners=False))
+        p3 = self.smooth3(self.lat3(c3) + F.interpolate(p4, size=c3.shape[-2:], mode="bilinear", align_corners=False))
+        grid = _make_coord_grid(p3.shape[0], p3.shape[2], p3.shape[3], p3.device, p3.dtype)
+        return self.decoder(torch.cat([p3, grid], dim=1))
+
+
 class OSGANet(nn.Module):
     def __init__(self, pretrained=True, use_landmark=True, use_film=True, use_gat=True,
                  ordinal=True, use_chron=False, feat_dim=1280, gat_dim=256, heads=4,
-                 num_bins=NUM_BINS, roi_frac=0.17, dropout=0.2, detach_roi_coords=True):
+                 num_bins=NUM_BINS, roi_frac=0.17, dropout=0.2, detach_roi_coords=True,
+                 heat_mode: str = "standard"):
         super().__init__()
+        if heat_mode not in ("standard", "multiscale"):
+            raise ValueError(f"Unsupported heat_mode '{heat_mode}'; expected 'standard' or 'multiscale'")
         self.cfg = dict(pretrained=pretrained, use_landmark=use_landmark, use_film=use_film, use_gat=use_gat,
-                        ordinal=ordinal, use_chron=use_chron, detach_roi_coords=detach_roi_coords)
+                        ordinal=ordinal, use_chron=use_chron, detach_roi_coords=detach_roi_coords,
+                        heat_mode=heat_mode)
         self.use_landmark, self.use_film, self.use_gat = use_landmark, use_film, use_gat
         self.ordinal, self.use_chron, self.roi_frac = ordinal, use_chron, roi_frac
         self.detach_roi_coords = detach_roi_coords
+        self.heat_mode = heat_mode
         self.backbone = effnet_features(pretrained)
         D = feat_dim
         if use_landmark:
-            self.heat_head = nn.Sequential(
-                nn.Conv2d(D, 256, 3, padding=1), nn.BatchNorm2d(256), nn.ReLU(True), nn.Upsample(scale_factor=2),
-                nn.Conv2d(256, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(True), nn.Upsample(scale_factor=2),
-                nn.Conv2d(128, NUM_NODES, 1))                       # heat size = input/8
+            if heat_mode == "multiscale":
+                self.heat_head = MultiScaleLandmarkHead(c3_ch=64, c4_ch=160, c5_ch=D, num_nodes=NUM_NODES)
+            else:
+                self.heat_head = nn.Sequential(
+                    nn.Conv2d(D, 256, 3, padding=1), nn.BatchNorm2d(256), nn.ReLU(True), nn.Upsample(scale_factor=2),
+                    nn.Conv2d(256, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(True), nn.Upsample(scale_factor=2),
+                    nn.Conv2d(128, NUM_NODES, 1))                       # heat size = input/8
         else:                                                       # ablation: fixed uniform 13-region grid
             self.register_buffer("grid_coords", _uniform_grid_coords())
         self.coord_embed = nn.Linear(2, D)
@@ -109,11 +150,53 @@ class OSGANet(nn.Module):
         ys = (torch.arange(H, device=heat.device, dtype=torch.float32) + 0.5) / H
         return torch.stack([(p.sum(2) * xs).sum(-1), (p.sum(3) * ys).sum(-1)], -1)     # B,K,2
 
-    def node_features(self, feat, return_aux: bool = False):
+    @staticmethod
+    def soft_argmax_with_stats(heat):
+        """Return (coords [B,K,2], spatial_std [B,K], norm_entropy [B,K], peak_mass [B,K])."""
+        B, K, H, W = heat.shape
+        p_flat = torch.softmax(heat.float().flatten(2) * SOFTARGMAX_BETA, -1)
+        p = p_flat.view(B, K, H, W)
+        xs = (torch.arange(W, device=heat.device, dtype=torch.float32) + 0.5) / W
+        ys = (torch.arange(H, device=heat.device, dtype=torch.float32) + 0.5) / H
+        px = p.sum(2)
+        py = p.sum(3)
+        cx = (px * xs).sum(-1)
+        cy = (py * ys).sum(-1)
+        coords = torch.stack([cx, cy], -1)
+        var_x = (px * (xs - cx.unsqueeze(-1)) ** 2).sum(-1)
+        var_y = (py * (ys - cy.unsqueeze(-1)) ** 2).sum(-1)
+        coords_std = (var_x + var_y).clamp_min(1e-10).sqrt()
+        entropy = -(p_flat * p_flat.clamp_min(1e-12).log()).sum(-1) / math.log(max(2, H * W))
+        peak_mass = p_flat.max(dim=-1).values
+        return coords, coords_std, entropy, peak_mass
+
+    def _extract_backbone_scales(self, img: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor | None]:
+        """Run EfficientNetV2-S stages; collect (c5, c3, c4) when multiscale heat_mode is active."""
+        if not (self.use_landmark and getattr(self, "heat_mode", "standard") == "multiscale"):
+            return self.backbone(img), None, None
+        x = img
+        c3 = c4 = None
+        for idx, block in enumerate(self.backbone):
+            x = block(x)
+            if idx == 3:
+                c3 = x
+            elif idx == 5:
+                c4 = x
+        return x, c3, c4
+
+    def node_features(self, feat, return_aux: bool = False, c3=None, c4=None):
         B, D, Hf, Wf = feat.shape
+        lm_stats = None
         if self.use_landmark:
-            heat = self.heat_head(feat)
-            coords = self.soft_argmax(heat)
+            if getattr(self, "heat_mode", "standard") == "multiscale" and c3 is not None and c4 is not None:
+                heat = self.heat_head(c3, c4, feat)
+            else:
+                heat = self.heat_head(feat)
+            if return_aux:
+                coords, coords_std, coords_entropy, peak_mass = self.soft_argmax_with_stats(heat)
+                lm_stats = (coords_std, coords_entropy, peak_mass)
+            else:
+                coords = self.soft_argmax(heat)
             c_roi = coords.detach() if self.detach_roi_coords else coords
         else:
             heat = None
@@ -131,11 +214,11 @@ class OSGANet(nn.Module):
                 (cx - half) / Wf, (cy - half) / Hf,
                 (cx + half) / Wf, (cy + half) / Hf
             ], -1)  # B, NUM_NODES, 4
-        return nodes, heat, coords, aux_boxes
+        return nodes, heat, coords, aux_boxes, lm_stats
 
     def forward(self, img, male, chron=None, chron_mask=None, return_aux: bool = False):
-        feat = self.backbone(img)
-        nodes, heat, coords, aux_boxes = self.node_features(feat, return_aux=return_aux)
+        feat, c3, c4 = self._extract_backbone_scales(img)
+        nodes, heat, coords, aux_boxes, lm_stats = self.node_features(feat, return_aux=return_aux, c3=c3, c4=c4)
         if chron is None or not self.use_chron:
             chron_n, cm = torch.zeros_like(male), torch.zeros_like(male)
         else:
@@ -178,6 +261,11 @@ class OSGANet(nn.Module):
             res["film_beta"] = film_beta
             res["pre_film_norm"] = pre_film_norm
             res["post_film_norm"] = post_film_norm
+            res["heat_mode"] = getattr(self, "heat_mode", "standard")
+            if lm_stats is not None:
+                res["coords_std"] = lm_stats[0]
+                res["coords_entropy"] = lm_stats[1]
+                res["peak_mass"] = lm_stats[2]
         if self.ordinal:
             p = torch.softmax(out.float(), -1)
             mean = (p * self.bins).sum(-1)

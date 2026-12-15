@@ -77,11 +77,27 @@ export async function fetchModelArchitecture(): Promise<ModelArchitecture & { to
   return request<ModelArchitecture & { total_params?: number }>("/model/architecture");
 }
 
-export async function fetchLandmarksInspection(imageId: string, run?: string, sex?: string): Promise<any> {
+export async function fetchLandmarksInspection(
+  imageId: string,
+  run?: string,
+  sex?: string,
+  normalizeOrientation: boolean = false,
+): Promise<any> {
   const qs = new URLSearchParams();
   if (run) qs.set("run", run);
   if (sex) qs.set("sex", sex);
+  if (normalizeOrientation) qs.set("normalize_orientation", "true");
   return request<any>(`/landmarks/${encodeURIComponent(imageId)}?${qs.toString()}`);
+}
+
+export async function fetchLandmarksValidation(
+  run?: string,
+  split: string = "val",
+  maxSamples: number = 25,
+): Promise<any> {
+  const qs = new URLSearchParams({ split, max_samples: String(maxSamples) });
+  if (run) qs.set("run", run);
+  return request<any>(`/landmarks/validate?${qs.toString()}`);
 }
 
 export async function fetchGraphAttention(imageId: string, run?: string, sex?: string): Promise<any> {

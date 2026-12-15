@@ -34,6 +34,11 @@ class TrainingStartConfig(BaseModel):
     init_ckpt: str | None = None
     amp: bool = True
     max_samples: int = 0
+    heat_mode: str = "standard"
+    landmark_source: str = "template"
+    landmark_csv: str | None = None
+    coord_loss_weight: float = 0.0
+    normalize_orientation: bool = False
 
 
 class Stage1StartConfig(BaseModel):
@@ -51,6 +56,11 @@ class Stage1StartConfig(BaseModel):
     init_ckpt: str | None = None
     amp: bool = True
     max_samples: int = 0
+    heat_mode: str = "standard"
+    landmark_source: str = "template"
+    landmark_csv: str | None = None
+    coord_loss_weight: float = 0.0
+    normalize_orientation: bool = False
 
 
 class Stage2StartConfig(BaseModel):
@@ -74,6 +84,11 @@ class Stage2StartConfig(BaseModel):
     init_ckpt: str | None = None
     amp: bool = True
     max_samples: int = 0
+    heat_mode: str = "standard"
+    landmark_source: str = "template"
+    landmark_csv: str | None = None
+    coord_loss_weight: float = 0.0
+    normalize_orientation: bool = False
 
 
 @router.post("/training/start")
@@ -105,6 +120,11 @@ def start_stage1(config: Stage1StartConfig | None = None):
         init_ckpt=c.init_ckpt,
         amp=c.amp,
         max_samples=c.max_samples,
+        heat_mode=c.heat_mode,
+        landmark_source=c.landmark_source,
+        landmark_csv=c.landmark_csv,
+        coord_loss_weight=c.coord_loss_weight,
+        normalize_orientation=c.normalize_orientation,
     )
 
 
@@ -133,6 +153,11 @@ def start_stage2(config: Stage2StartConfig | None = None):
         init_ckpt=c.init_ckpt,
         amp=c.amp,
         max_samples=c.max_samples,
+        heat_mode=c.heat_mode,
+        landmark_source=c.landmark_source,
+        landmark_csv=c.landmark_csv,
+        coord_loss_weight=c.coord_loss_weight,
+        normalize_orientation=c.normalize_orientation,
     )
 
 

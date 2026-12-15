@@ -10,8 +10,12 @@ import torch
 
 from ..core.config import settings
 from ..db.models import Assessment, AssessmentResult
-from osga.dataset import prepare_image, to_tensor
-from osga.landmarks import EDGES, NODE_NAMES, template_landmarks
+from osga.dataset import preprocess_hand_radiograph, to_tensor
+from osga.landmarks import (
+    EDGES, NODE_NAMES, LANDMARK_SPECS, LandmarkTable,
+    template_landmarks_with_meta, detect_hand_roi, estimate_hand_orientation,
+    assess_landmark_quality,
+)
 from osga.predictor import BoneAgePredictor
 
 logger = logging.getLogger("inference_service")
@@ -105,6 +109,7 @@ class InferenceService:
         use_film = True
         use_gat = True
         ordinal = True
+        heat_mode = "standard"
         landmark_source = "template"
         if has_ckpt and hasattr(self.predictor, "model"):
             m = self.predictor.model
@@ -113,6 +118,7 @@ class InferenceService:
             use_film = getattr(m, "use_film", True)
             use_gat = getattr(m, "use_gat", True)
             ordinal = getattr(m, "ordinal", True)
+            heat_mode = getattr(m, "heat_mode", "standard")
         threshold = getattr(self.predictor, "threshold", None) if has_ckpt else None
         return {
             "checkpoint_present": Path(settings.CKPT_PATH).is_file(),
@@ -120,6 +126,7 @@ class InferenceService:
             "checkpoint_path": self.loaded_ckpt_path,
             "model_name": "OSGA-Net",
             "img_size": img_size,
+            "heat_mode": heat_mode,
             "use_chron": use_chron,
             "use_landmark": use_landmark,
             "use_film": use_film,
@@ -213,6 +220,9 @@ class InferenceService:
         run_id: str | None = None,
         ckpt_path: str | None = None,
         reference_boneage: float | None = None,
+        image_id: str | None = None,
+        normalize_orientation: bool = False,
+        landmark_csv: str | None = None,
     ) -> dict[str, Any]:
         predictor = self.get_predictor(run_id=run_id, ckpt_path=ckpt_path)
         if predictor is None:
@@ -221,9 +231,36 @@ class InferenceService:
         if im is None:
             raise ValueError(f"Could not decode image: {image_path}")
 
-        sq, (px, py, S, w, h) = prepare_image(im, predictor.size)
-        raw_sq, _ = prepare_image(im, predictor.size) if False else (cv2.resize(im, (predictor.size, predictor.size)), None)
-        pseudo_lm = template_landmarks(sq)
+        sq, meta = preprocess_hand_radiograph(im, img_size=predictor.size, normalize_orientation=normalize_orientation)
+        w, h = meta.orig_w, meta.orig_h
+        pseudo_lm, pseudo_meta = template_landmarks_with_meta(sq)
+        pseudo_orig_px = meta.to_original_px(pseudo_lm)
+
+        # Scaled display copy of original grayscale radiograph preserving exact aspect ratio
+        max_disp = 768
+        if max(w, h) > max_disp:
+            sc = max_disp / float(max(w, h))
+            im_disp = cv2.resize(im, (max(1, int(round(w * sc))), max(1, int(round(h * sc)))), interpolation=cv2.INTER_AREA)
+        else:
+            im_disp = im
+        orig_b64 = _encode_png_b64(im_disp)
+
+        # Optional independent expert ground-truth CSV lookup (never synthesized)
+        gt_norm = None
+        gt_orig_px = None
+        gt_csv_path = Path(landmark_csv) if landmark_csv else (Path(__file__).resolve().parent.parent.parent.parent / "data" / "landmark_annotations.csv")
+        if image_id and gt_csv_path.is_file():
+            try:
+                raw_gt = LandmarkTable(str(gt_csv_path)).get(str(image_id))
+                if raw_gt is not None:
+                    valid_gt = ~np.isnan(raw_gt).any(axis=1)
+                    raw_safe = np.nan_to_num(raw_gt, nan=0.5)
+                    gt_orig_px = np.stack([raw_safe[:, 0] * w, raw_safe[:, 1] * h], axis=1)
+                    gt_norm = meta.to_model_norm(gt_orig_px).astype(np.float32)
+                    gt_orig_px[~valid_gt] = np.nan
+                    gt_norm[~valid_gt] = np.nan
+            except Exception as exc:
+                logger.warning("Failed reading landmark_csv %s: %s", gt_csv_path, exc)
 
         x = to_tensor(sq).unsqueeze(0).to(predictor.dev)
         m_t = torch.tensor([1.0 if male else 0.0], device=predictor.dev)
@@ -233,7 +270,12 @@ class InferenceService:
 
         months = float(o["pred"][0])
         std = float(o["std"][0])
-        coords = o["coords"][0].detach().cpu().numpy().tolist() if o.get("coords") is not None else []
+        coords_arr = o["coords"][0].detach().cpu().numpy() if o.get("coords") is not None else np.zeros((0, 2), dtype=np.float32)
+        coords = coords_arr.tolist()
+        orig_px = meta.to_original_px(coords_arr) if len(coords_arr) == len(NODE_NAMES) else None
+        c_std_np = o["coords_std"][0].detach().cpu().numpy() if o.get("coords_std") is not None else None
+        c_ent_np = o["coords_entropy"][0].detach().cpu().numpy() if o.get("coords_entropy") is not None else None
+        p_mass_np = o["peak_mass"][0].detach().cpu().numpy() if o.get("peak_mass") is not None else None
         weights = o["node_weights"][0].detach().cpu().numpy().tolist() if o.get("node_weights") is not None else []
         gat_attn = [a[0].detach().cpu().numpy().round(4).tolist() for a in o.get("gat_attention", [])]
         heat_np = o["heat"][0].detach().cpu().numpy() if o.get("heat") is not None else None
@@ -241,6 +283,7 @@ class InferenceService:
 
         heatmap_channels = []
         composite_b64 = None
+        heat_max_list = []
         if heat_np is not None:
             agg = np.maximum(heat_np.max(axis=0), 0.0)
             up = cv2.resize(agg, (predictor.size, predictor.size), interpolation=cv2.INTER_CUBIC)
@@ -252,15 +295,22 @@ class InferenceService:
             for k, name in enumerate(NODE_NAMES):
                 hm_k = heat_np[k]
                 hmin, hmax = float(hm_k.min()), float(hm_k.max())
+                heat_max_list.append(hmax)
                 norm_k = (hm_k - hmin) / max(1e-6, hmax - hmin)
                 up_k = cv2.resize(norm_k, (160, 160), interpolation=cv2.INTER_CUBIC)
                 col_k = cv2.applyColorMap(np.uint8(255 * np.clip(up_k, 0, 1)), cv2.COLORMAP_INFERNO)
                 bg_k = cv2.cvtColor(cv2.resize(sq, (160, 160)), cv2.COLOR_GRAY2BGR)
                 blend_k = cv2.addWeighted(bg_k, 0.5, col_k, 0.5, 0)
+                spec_k = LANDMARK_SPECS[k]
                 heatmap_channels.append({
                     "node_id": k,
                     "name": name,
+                    "display_name": spec_k["display_name"],
+                    "color": spec_k["color"],
                     "peak_intensity": round(hmax, 4),
+                    "raw_peak_activation": round(hmax, 4),
+                    "spatial_std_norm": round(float(c_std_np[k]), 5) if c_std_np is not None else None,
+                    "entropy_norm": round(float(c_ent_np[k]), 4) if c_ent_np is not None else None,
                     "grid": np.round(norm_k, 3).tolist(),
                     "overlay_b64": _encode_png_b64(blend_k),
                 })
@@ -276,32 +326,94 @@ class InferenceService:
                 "post_film_norm": o["post_film_norm"][0].detach().cpu().numpy().round(3).tolist() if o.get("post_film_norm") is not None else None,
             }
 
+        roi = detect_hand_roi(im)
+        orient = estimate_hand_orientation(im, roi=roi)
+        qc = (
+            assess_landmark_quality(
+                coords_arr,
+                orig_coords_px=orig_px,
+                orig_size=(w, h),
+                spatial_std_norm=c_std_np,
+                entropy_norm=c_ent_np,
+                peak_activation=np.asarray(heat_max_list, dtype=np.float32) if heat_max_list else None,
+                orientation_meta=orient,
+            )
+            if len(coords_arr) == len(NODE_NAMES)
+            else {"status": "disabled", "needs_review": False, "issues": [], "checks": {}, "orientation": orient}
+        )
+        gt_avail = bool(gt_norm is not None and np.isfinite(gt_norm).any())
+
+        nodes_out = []
+        for i in range(len(NODE_NAMES)):
+            spec = LANDMARK_SPECS[i]
+            xn = round(float(coords[i][0]), 4) if i < len(coords) else None
+            yn = round(float(coords[i][1]), 4) if i < len(coords) else None
+            ox = round(float(orig_px[i, 0]), 1) if orig_px is not None else None
+            oy = round(float(orig_px[i, 1]), 1) if orig_px is not None else None
+            in_b = bool(ox is not None and oy is not None and 0.0 <= ox < w and 0.0 <= oy < h)
+            raw_pk = heatmap_channels[i]["raw_peak_activation"] if i < len(heatmap_channels) else None
+
+            gx = round(float(gt_norm[i, 0]), 4) if (gt_norm is not None and np.isfinite(gt_norm[i]).all()) else None
+            gy = round(float(gt_norm[i, 1]), 4) if (gt_norm is not None and np.isfinite(gt_norm[i]).all()) else None
+            gox = round(float(gt_orig_px[i, 0]), 1) if (gt_orig_px is not None and np.isfinite(gt_orig_px[i]).all()) else None
+            goy = round(float(gt_orig_px[i, 1]), 1) if (gt_orig_px is not None and np.isfinite(gt_orig_px[i]).all()) else None
+            loc_err_px = (
+                round(float(np.hypot(ox - gox, oy - goy)), 2)
+                if (ox is not None and gox is not None and oy is not None and goy is not None)
+                else None
+            )
+
+            nodes_out.append({
+                "node_id": i,
+                "name": NODE_NAMES[i],
+                "display_name": spec["display_name"],
+                "region_group": spec["region_group"],
+                "color": spec["color"],
+                "anatomical_definition": spec["anatomical_definition"],
+                "landmark_source": "model_predicted" if i < len(coords) else "disabled",
+                "x_norm": xn,
+                "y_norm": yn,
+                "x_orig_px": ox,
+                "y_orig_px": oy,
+                "in_bounds": in_b,
+                "pseudo_x_norm": round(float(pseudo_lm[i, 0]), 4),
+                "pseudo_y_norm": round(float(pseudo_lm[i, 1]), 4),
+                "pseudo_x_orig_px": round(float(pseudo_orig_px[i, 0]), 1),
+                "pseudo_y_orig_px": round(float(pseudo_orig_px[i, 1]), 1),
+                "gt_x_norm": gx,
+                "gt_y_norm": gy,
+                "gt_x_orig_px": gox,
+                "gt_y_orig_px": goy,
+                "localization_error_px": loc_err_px,
+                "readout_weight": round(float(weights[i]), 4) if i < len(weights) else 0.0,
+                "spatial_std_norm": round(float(c_std_np[i]), 5) if c_std_np is not None else None,
+                "entropy_norm": round(float(c_ent_np[i]), 4) if c_ent_np is not None else None,
+                "peak_mass": round(float(p_mass_np[i]), 4) if p_mass_np is not None else None,
+                "raw_peak_activation": raw_pk,
+                "confidence": raw_pk,
+            })
+
         return {
             "img_size": predictor.size,
             "orig_size": [int(w), int(h)],
+            "heat_mode": getattr(predictor.model, "heat_mode", "standard"),
             "sex": "male" if male else "female",
             "reference_bone_age_months": reference_boneage,
             "predicted_bone_age_months": round(months, 2),
             "uncertainty_std_months": round(std, 2),
             "uncertainty_variance": round(std ** 2, 2),
             "distribution": probs,
+            "orig_b64": orig_b64,
             "clahe_b64": _encode_png_b64(sq),
             "composite_heatmap_b64": composite_b64,
-            "pseudo_landmark_source": "Otsu foreground bbox + fixed anatomical template (weak supervision)",
+            "prediction_source": "model_predicted",
+            "pseudo_landmark_source": "Otsu foreground bbox + orientation-aware template (weak pseudo-supervision only; NOT ground truth)",
+            "pseudo_landmark_meta": pseudo_meta,
+            "ground_truth_available": gt_avail,
+            "transform_meta": meta.to_dict(),
+            "quality_control": qc,
             "heatmap_shape": list(heat_np.shape) if heat_np is not None else None,
-            "nodes": [
-                {
-                    "node_id": i,
-                    "name": NODE_NAMES[i],
-                    "x_norm": round(float(coords[i][0]), 4) if i < len(coords) else None,
-                    "y_norm": round(float(coords[i][1]), 4) if i < len(coords) else None,
-                    "pseudo_x_norm": round(float(pseudo_lm[i, 0]), 4),
-                    "pseudo_y_norm": round(float(pseudo_lm[i, 1]), 4),
-                    "readout_weight": round(float(weights[i]), 4) if i < len(weights) else 0.0,
-                    "confidence": heatmap_channels[i]["peak_intensity"] if i < len(heatmap_channels) else None,
-                }
-                for i in range(len(NODE_NAMES))
-            ],
+            "nodes": nodes_out,
             "edges": EDGES,
             "heatmap_channels": heatmap_channels,
             "gat_attention": gat_attn,

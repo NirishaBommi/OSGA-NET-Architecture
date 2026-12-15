@@ -9,6 +9,7 @@ class ModelStatusResponse(BaseModel):
     checkpoint_path: str | None
     model_name: str
     img_size: int
+    heat_mode: str = "standard"
     use_chron: bool
     use_landmark: bool
     use_film: bool

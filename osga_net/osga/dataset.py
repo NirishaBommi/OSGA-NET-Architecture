@@ -1,31 +1,178 @@
 """RSNA Bone Age dataset + shared preprocessing (used identically at train and inference)."""
 from __future__ import annotations
+from dataclasses import dataclass, asdict
+from typing import Any
 import numpy as np
 import cv2
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-from .landmarks import (NUM_NODES, LandmarkTable, template_landmarks, render_heatmaps)
+from .landmarks import (
+    NUM_NODES, LandmarkTable, template_landmarks, render_heatmaps,
+    detect_hand_roi, estimate_hand_orientation, is_inverted_film,
+)
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
 
 
-def prepare_image(gray: np.ndarray, img_size: int):
-    """uint8 gray (H,W) -> CLAHE -> pad to square (border median) -> resize.
-    Returns (square_uint8[img_size,img_size], (pad_x, pad_y, S)) where S is the padded side."""
+@dataclass
+class TransformMeta:
+    """Exact invertible mapping between original radiograph pixel space and model square [0,1]^2 space."""
+    orig_w: int
+    orig_h: int
+    img_size: int
+    inverted_film: bool
+    crop_box_px: tuple[int, int, int, int]   # x0, y0, x1, y1 in original image pixels
+    rot_w: int                               # width after crop + discrete rot90
+    rot_h: int                               # height after crop + discrete rot90
+    rotation_k90: int                        # counter-clockwise 90-deg turns applied
+    flipped_lr: bool
+    pad_x: int
+    pad_y: int
+    side: int
+    roi_norm_orig: tuple[float, float, float, float]
+    thumb_side: str
+    orientation_label: str
+    orientation_confidence: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def to_original_px(self, coords_norm: np.ndarray) -> np.ndarray:
+        """Map normalized model canvas coords (..., 2) in [0,1] -> exact pixel coords (x, y) on original image."""
+        pts = np.asarray(coords_norm, dtype=np.float64).copy()
+        orig_shape = pts.shape
+        pts = pts.reshape(-1, 2)
+        # 1. Unpad from square canvas back to rotated/flipped cropped frame pixels
+        x = pts[:, 0] * self.side - self.pad_x
+        y = pts[:, 1] * self.side - self.pad_y
+        # 2. Invert optional horizontal flip
+        if self.flipped_lr:
+            x = self.rot_w - x
+        # 3. Invert discrete k*90 deg CCW rotation back to crop frame
+        k = self.rotation_k90 % 4
+        x0, y0, x1, y1 = self.crop_box_px
+        cw = float(x1 - x0)
+        ch = float(y1 - y0)
+        if k == 1:
+            # fwd: x_r = y_c, y_r = cw - x_c  => inv: x_c = cw - y_r, y_c = x_r
+            x, y = cw - y, x
+        elif k == 2:
+            # fwd: x_r = cw - x_c, y_r = ch - y_c
+            x, y = cw - x, ch - y
+        elif k == 3:
+            # fwd: x_r = ch - y_c, y_r = x_c => inv: x_c = y_r, y_c = ch - x_r
+            x, y = y, ch - x
+        # 4. Shift back from crop frame to full original image pixels
+        x = x + x0
+        y = y + y0
+        return np.stack([x, y], axis=-1).reshape(orig_shape)
+
+    def to_model_norm(self, coords_orig_px: np.ndarray) -> np.ndarray:
+        """Forward transform: map original image pixel coords (..., 2) -> model [0,1]^2 normalized coords."""
+        pts = np.asarray(coords_orig_px, dtype=np.float64).copy()
+        orig_shape = pts.shape
+        pts = pts.reshape(-1, 2)
+        x0, y0, x1, y1 = self.crop_box_px
+        cw = float(x1 - x0)
+        ch = float(y1 - y0)
+        x = pts[:, 0] - x0
+        y = pts[:, 1] - y0
+        k = self.rotation_k90 % 4
+        if k == 1:
+            x, y = y, cw - x
+        elif k == 2:
+            x, y = cw - x, ch - y
+        elif k == 3:
+            x, y = ch - y, x
+        if self.flipped_lr:
+            x = self.rot_w - x
+        u = (x + self.pad_x) / max(1.0, float(self.side))
+        v = (y + self.pad_y) / max(1.0, float(self.side))
+        return np.stack([u, v], axis=-1).reshape(orig_shape)
+
+
+def preprocess_hand_radiograph(
+    gray: np.ndarray,
+    img_size: int = 384,
+    normalize_orientation: bool = False,
+    trim_border: bool = False,
+    crop_margin: float = 0.05,
+) -> tuple[np.ndarray, TransformMeta]:
+    """Full hand radiograph preprocessing preserving anatomical proportions and exact coordinate transforms.
+
+    Steps:
+      1. Preserve original (orig_w, orig_h) pixel frame and detect inverted X-ray films.
+      2. Detect hand/wrist ROI and coarse orientation / thumb side.
+      3. Optional background border trimming (preserving generous margin around wrist & fingertips).
+      4. Apply CLAHE contrast enhancement.
+      5. Optional discrete 90/180 deg orientation normalization (when normalize_orientation=True).
+      6. Median-border square padding (no aspect distortion) and resize to (img_size, img_size).
+    """
+    orig_h, orig_w = gray.shape[:2]
+    inverted = is_inverted_film(gray)
+    work = (255 - gray) if inverted else gray.copy()
+
+    roi = detect_hand_roi(work)
+    orient = estimate_hand_orientation(work, roi=roi)
+
+    x0, y0, x1, y1 = 0, 0, orig_w, orig_h
+    if trim_border and not roi["fallback_used"]:
+        rx0, ry0, rx1, ry1 = roi["bbox"]
+        mx = int(round(crop_margin * orig_w))
+        my = int(round(crop_margin * orig_h))
+        cx0 = max(0, int(np.floor(rx0 * orig_w)) - mx)
+        cy0 = max(0, int(np.floor(ry0 * orig_h)) - my)
+        cx1 = min(orig_w, int(np.ceil(rx1 * orig_w)) + mx)
+        cy1 = min(orig_h, int(np.ceil(ry1 * orig_h)) + my)
+        if (cx1 - cx0) >= 64 and (cy1 - cy0) >= 64:
+            x0, y0, x1, y1 = cx0, cy0, cx1, cy1
+
+    cropped = work[y0:y1, x0:x1]
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    g = clahe.apply(gray)
-    h, w = g.shape
-    S = max(h, w)
+    g = clahe.apply(cropped)
+
+    rot_k90 = int(orient["rotation_k90"]) if (normalize_orientation and orient["orientation_confidence"] >= 0.45) else 0
+    if rot_k90:
+        g = np.ascontiguousarray(np.rot90(g, k=rot_k90))
+
+    rot_h, rot_w = g.shape[:2]
+    S = max(rot_h, rot_w)
     border = np.concatenate([g[0], g[-1], g[:, 0], g[:, -1]])
     fill = int(np.median(border))
-    px, py = (S - w) // 2, (S - h) // 2
+    px, py = (S - rot_w) // 2, (S - rot_h) // 2
     sq = np.full((S, S), fill, np.uint8)
-    sq[py:py + h, px:px + w] = g
+    sq[py:py + rot_h, px:px + rot_w] = g
     sq = cv2.resize(sq, (img_size, img_size), interpolation=cv2.INTER_AREA if S > img_size else cv2.INTER_LINEAR)
-    return sq, (px, py, S, w, h)
+
+    meta = TransformMeta(
+        orig_w=int(orig_w),
+        orig_h=int(orig_h),
+        img_size=int(img_size),
+        inverted_film=bool(inverted),
+        crop_box_px=(int(x0), int(y0), int(x1), int(y1)),
+        rot_w=int(rot_w),
+        rot_h=int(rot_h),
+        rotation_k90=int(rot_k90),
+        flipped_lr=False,
+        pad_x=int(px),
+        pad_y=int(py),
+        side=int(S),
+        roi_norm_orig=tuple(round(float(v), 4) for v in roi["bbox"]),
+        thumb_side=str(orient["thumb_side"]),
+        orientation_label=str(orient["orientation_label"]),
+        orientation_confidence=float(orient["orientation_confidence"]),
+    )
+    return sq, meta
+
+
+def prepare_image(gray: np.ndarray, img_size: int):
+    """Backward-compatible helper: uint8 gray (H,W) -> CLAHE -> pad to square -> resize.
+    Returns (square_uint8[img_size,img_size], (pad_x, pad_y, S, orig_w, orig_h))."""
+    sq, meta = preprocess_hand_radiograph(gray, img_size=img_size, normalize_orientation=False, trim_border=False)
+    return sq, (meta.pad_x, meta.pad_y, meta.side, meta.orig_w, meta.orig_h)
 
 
 def to_tensor(sq: np.ndarray) -> torch.Tensor:
@@ -46,13 +193,16 @@ class BoneAgeDataset(Dataset):
     columns id, path, boneage (months), male (0/1), split, fold [, chron_months]."""
 
     def __init__(self, df: pd.DataFrame, img_size=384, train=False, landmark_source="template",
-                 landmark_csv=None, heat_div=8, sigma=1.5):
+                 landmark_csv=None, heat_div=8, sigma=1.5,
+                 normalize_orientation: bool = False, trim_border: bool = False):
         self.df = df.reset_index(drop=True)
         self.img_size, self.train = img_size, train
         self.landmark_source = landmark_source
         self.table = LandmarkTable(landmark_csv) if landmark_source == "csv" else None
-        self.heat_size = img_size // heat_div * 1   # heatmap head output size is img_size//8
+        self.heat_size = img_size // heat_div
         self.sigma = sigma
+        self.normalize_orientation = normalize_orientation
+        self.trim_border = trim_border
 
     def __len__(self):
         return len(self.df)
@@ -82,14 +232,20 @@ class BoneAgeDataset(Dataset):
     def __getitem__(self, i):
         r = self.df.iloc[i]
         gray = read_gray(r["path"])
-        sq, (px, py, S, w, h) = prepare_image(gray, self.img_size)
+        sq, meta = preprocess_hand_radiograph(
+            gray,
+            img_size=self.img_size,
+            normalize_orientation=self.normalize_orientation,
+            trim_border=self.trim_border,
+        )
         lm, valid = None, np.zeros(NUM_NODES, np.float32)
         if self.landmark_source == "csv":
             raw = self.table.get(r["id"])
             if raw is not None:
-                lm = np.stack([(raw[:, 0] * w + px) / S, (raw[:, 1] * h + py) / S], 1).astype(np.float32)
-                valid = (~np.isnan(lm).any(1)).astype(np.float32)
-                lm = np.nan_to_num(lm, nan=0.5)
+                valid = (~np.isnan(raw).any(1)).astype(np.float32)
+                raw_safe = np.nan_to_num(raw, nan=0.5)
+                px_orig = np.stack([raw_safe[:, 0] * meta.orig_w, raw_safe[:, 1] * meta.orig_h], axis=1)
+                lm = meta.to_model_norm(px_orig).astype(np.float32)
         elif self.landmark_source == "template":
             lm = template_landmarks(sq)
             valid = np.ones(NUM_NODES, np.float32)
@@ -108,5 +264,6 @@ class BoneAgeDataset(Dataset):
             "chron_mask": torch.tensor(0.0 if np.isnan(chron) else 1.0),
             "heat": torch.from_numpy(heat),
             "heat_valid": torch.from_numpy(valid),
+            "lm_coords": torch.from_numpy(lm.astype(np.float32)),
             "id": str(r["id"]),
         }

@@ -2,7 +2,7 @@ from __future__ import annotations
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from osga.landmarks import NUM_NODES, NODE_NAMES, EDGES
+from osga.landmarks import NUM_NODES, NODE_NAMES, EDGES, LANDMARK_SPECS
 from osga.validation import DatasetValidator
 from ..core.config import settings
 from ..core.deps import get_db
@@ -37,12 +37,14 @@ def get_model_architecture():
 
     nodes_metadata = []
     for i, name in enumerate(NODE_NAMES):
-        region_type = "Forearm" if i < 2 else ("Carpal" if i < 6 else ("Metacarpal" if i < 11 else "Phalanx"))
+        spec = LANDMARK_SPECS[i]
         nodes_metadata.append({
             "id": i,
             "name": name,
-            "display_name": name.replace("_", " ").title(),
-            "region_type": region_type,
+            "display_name": spec["display_name"],
+            "region_type": spec["region_group"],
+            "color": spec["color"],
+            "anatomical_definition": spec["anatomical_definition"],
         })
 
     # Compute exact live parameter counts from loaded model if available
@@ -159,17 +161,56 @@ def _resolve_image_and_meta(image_id: str, db: Session, sex: str | None = None):
     raise HTTPException(status_code=404, detail=f"Image ID '{image_id}' not found in dataset splits or uploads.")
 
 
+@router.get("/landmarks/validate")
+def validate_landmarks_endpoint(
+    run: str | None = Query(None),
+    split: str = Query("val"),
+    landmark_csv: str | None = Query(None),
+    max_samples: int = Query(25, ge=1, le=500),
+):
+    resolved = inference_service.resolve_checkpoint(run_id=run)
+    if resolved is None:
+        raise HTTPException(status_code=503, detail="Checkpoint not found for landmark validation.")
+    splits_path = settings.SPLITS_CSV if settings.SPLITS_CSV.is_file() else Path("data/splits.csv")
+    base_dir = Path(__file__).resolve().parent.parent.parent.parent
+    csv_path = landmark_csv
+    if not csv_path:
+        default_csv = base_dir / "data" / "landmark_annotations.csv"
+        if default_csv.is_file():
+            csv_path = str(default_csv)
+    import scripts.validate_landmarks as val_lm
+    return val_lm.validate(
+        str(resolved),
+        str(splits_path),
+        split=split,
+        landmark_csv=csv_path,
+        max_samples=max_samples,
+    )
+
+
 @router.get("/landmarks/{image_id}")
 def get_landmarks_inspection(
     image_id: str,
     run: str | None = Query(None),
     ckpt: str | None = Query(None),
     sex: str | None = Query(None),
+    normalize_orientation: bool = Query(False),
+    landmark_csv: str | None = Query(None),
     db: Session = Depends(get_db),
 ):
     img_path, male, chron, ref_age = _resolve_image_and_meta(image_id, db, sex=sex)
     try:
-        xai = inference_service.extract_xai(img_path, male=male, chron_months=chron, run_id=run, ckpt_path=ckpt, reference_boneage=ref_age)
+        xai = inference_service.extract_xai(
+            img_path,
+            male=male,
+            chron_months=chron,
+            run_id=run,
+            ckpt_path=ckpt,
+            reference_boneage=ref_age,
+            image_id=image_id,
+            normalize_orientation=normalize_orientation,
+            landmark_csv=landmark_csv,
+        )
         return {"image_id": image_id, **xai}
     except FileNotFoundError as e:
         raise HTTPException(status_code=503, detail=str(e))

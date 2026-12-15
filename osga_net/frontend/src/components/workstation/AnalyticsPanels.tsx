@@ -7,12 +7,11 @@ import {
 import { Download, Play, Search } from "lucide-react";
 import {
   fetchEvaluation, fetchEvaluationPredictions, runEvaluationNow, fetchAblations,
-  fetchSubgroupAnalysis, fetchUncertaintyCalibration, fetchBaselinesComparison,
-  runPairedBootstrap, fetchExperiments,
+  fetchSubgroupAnalysis, fetchUncertaintyCalibration,
 } from "../../services/api";
 
 interface Props {
-  mode: "evaluation" | "ablations" | "subgroups" | "uncertainty" | "baselines";
+  mode: "evaluation" | "ablations" | "subgroups" | "uncertainty";
   activeRunId: string;
   split: "val" | "test";
   onSplitChange: (s: "val" | "test") => void;
@@ -21,11 +20,6 @@ interface Props {
 export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onSplitChange }) => {
   const [predSearch, setPredSearch] = useState("");
   const [evaluating, setEvaluating] = useState(false);
-  const [bootA, setBootA] = useState(activeRunId);
-  const [bootB, setBootB] = useState("base_effnet_concat");
-  const [nResamples, setNResamples] = useState(1000);
-  const [bootResult, setBootResult] = useState<any | null>(null);
-  const [bootLoading, setBootLoading] = useState(false);
 
   const { data: evalData, refetch: refetchEval } = useQuery({
     queryKey: ["evaluation", split, activeRunId],
@@ -55,18 +49,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
     queryKey: ["uncertaintyCal", split, activeRunId],
     queryFn: () => fetchUncertaintyCalibration(split, activeRunId),
     enabled: mode === "uncertainty",
-  });
-
-  const { data: baseData } = useQuery({
-    queryKey: ["baselinesComp", split],
-    queryFn: () => fetchBaselinesComparison(split),
-    enabled: mode === "baselines",
-  });
-
-  const { data: expData } = useQuery({
-    queryKey: ["experiments"],
-    queryFn: fetchExperiments,
-    enabled: mode === "baselines",
   });
 
   const preds = predsResp?.predictions || [];
@@ -111,18 +93,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
     a.href = URL.createObjectURL(blob);
     a.download = `${activeRunId}_preds_${split}.csv`;
     a.click();
-  };
-
-  const handleBootstrap = async () => {
-    setBootLoading(true);
-    try {
-      const r = await runPairedBootstrap({ run_a: bootA, run_b: bootB, split, n_resamples: nResamples, seed: 0 });
-      setBootResult(r);
-    } catch (e: any) {
-      alert(e.message || "Bootstrap failed");
-    } finally {
-      setBootLoading(false);
-    }
   };
 
   const splitBadge = (
@@ -416,12 +386,11 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
   }
 
   // 4. UNCERTAINTY CALIBRATION
-  if (mode === "uncertainty") {
-    const cal = uncData?.calibration || {};
-    const ic = uncData?.interval_calibration || {};
-    const levels = ic.levels || [];
-    const rel = cal.reliability || [];
-    return (
+  const cal = uncData?.calibration || {};
+  const ic = uncData?.interval_calibration || {};
+  const levels = ic.levels || [];
+  const rel = cal.reliability || [];
+  return (
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -511,119 +480,5 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
           </div>
         )}
       </div>
-    );
-  }
-
-  // 5. BASELINES & PAIRED BOOTSTRAP STATISTICAL ANALYSIS
-  const ctrl = baseData?.controlled_baselines || [];
-  const lit = baseData?.literature_benchmarks || [];
-  const evaledRuns = (expData?.experiments || []).filter((e: any) => e.test_mae !== null || e.best_val_mae !== null);
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Controlled Benchmarks & Significance</div>
-          <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">Baseline Comparison & Paired Bootstrap</h1>
-          <p className="text-xs text-[#8c98ad] mt-1">Section VI-A controlled re-implementations kept strictly separate from Table IV literature results.</p>
-        </div>
-        {splitBadge}
-      </div>
-
-      {/* Controlled Suite Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 overflow-x-auto space-y-3">
-        <div className="flex justify-between items-center">
-          <h3 className="text-sm font-bold">Section VI-A Controlled Baseline Suite ({split} · {baseData?.split_protocol})</h3>
-        </div>
-        <table className="w-full text-xs text-left">
-          <thead className="text-[10px] uppercase text-[#8c98ad] border-b border-[#e9edf5] dark:border-slate-800">
-            <tr><th className="py-2">Model</th><th>Status</th><th>MAE</th><th>RMSE</th><th>Acc ±6m</th><th>Acc ±12m</th><th>Duration</th></tr>
-          </thead>
-          <tbody className="divide-y divide-[#f1f5f9] dark:divide-slate-800 font-mono">
-            {[...(baseData?.proposed_osga ? [baseData.proposed_osga] : []), ...ctrl].map((r: any) => (
-              <tr key={r.label}>
-                <td className="py-2 font-sans font-bold">{r.label}</td>
-                <td><span className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-bold ${r.status === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{r.status === "completed" ? "Evaluated" : "Pending Training"}</span></td>
-                <td className="font-bold text-[#6378ec]">{r.mae !== null ? `${r.mae.toFixed(2)}m` : "Pending"}</td>
-                <td>{r.rmse !== null ? `${r.rmse.toFixed(2)}m` : "Pending"}</td>
-                <td>{r.acc6 !== null ? `${r.acc6.toFixed(1)}%` : "Pending"}</td>
-                <td>{r.acc12 !== null ? `${r.acc12.toFixed(1)}%` : "Pending"}</td>
-                <td>{r.duration_sec ? `${(r.duration_sec / 60).toFixed(0)}m` : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Paired Bootstrap Tool */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-bold">Paired Bootstrap Significance Test (Section VI-E)</h3>
-            <p className="text-[11px] text-[#8c98ad]">Computes ΔMAE = MAE(A) − MAE(B) over paired residuals (1,000 default resamples).</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select value={bootA} onChange={(e) => setBootA(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-white dark:bg-slate-800">
-              {evaledRuns.map((e: any) => <option key={e.experiment_id} value={e.experiment_id}>{e.experiment_id}</option>)}
-            </select>
-            <span>vs</span>
-            <select value={bootB} onChange={(e) => setBootB(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-white dark:bg-slate-800">
-              {evaledRuns.map((e: any) => <option key={e.experiment_id} value={e.experiment_id}>{e.experiment_id}</option>)}
-            </select>
-            <input type="number" min={100} max={5000} step={100} value={nResamples} onChange={(e) => setNResamples(Number(e.target.value))} className="w-20 px-2 py-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-transparent font-mono" />
-            <button type="button" onClick={handleBootstrap} disabled={bootLoading} className="px-4 py-1.5 rounded-xl bg-[#6378ec] text-white font-bold">
-              {bootLoading ? "Computing..." : "Run Bootstrap"}
-            </button>
-          </div>
-        </div>
-
-        {bootResult && (
-          bootResult.incomplete ? (
-            <div className="p-3 rounded-xl bg-amber-50 text-amber-800 text-xs">{bootResult.message}</div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-              <div className="lg:col-span-5 grid grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[#8c98ad]">MAE ({bootResult.run_a})</div><div className="text-lg font-extrabold font-mono">{bootResult.mae_a}m</div></div>
-                <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[#8c98ad]">MAE ({bootResult.run_b})</div><div className="text-lg font-extrabold font-mono">{bootResult.mae_b}m</div></div>
-                <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[#8c98ad]">Mean Diff & 95% CI</div><div className="font-bold font-mono">{bootResult.mean_diff.toFixed(3)}m [{bootResult.ci95[0].toFixed(3)}, {bootResult.ci95[1].toFixed(3)}]</div></div>
-                <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800"><div className="text-[#8c98ad]">Statistical Significance</div><div className={`font-extrabold ${bootResult.significant ? "text-emerald-600" : "text-amber-600"}`}>{bootResult.significant ? "Significant (Excludes 0)" : "Not Significant (CI Crosses 0)"}</div></div>
-              </div>
-              <div className="lg:col-span-7 h-48">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={bootResult.histogram || []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.4} />
-                    <XAxis dataKey="bin_center" tick={{ fontSize: 9 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
-                    <Bar dataKey="count" name="Bootstrap Samples" fill="#6378ec" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )
-        )}
-      </div>
-
-      {/* Published Literature Separate Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 overflow-x-auto space-y-2">
-        <h3 className="text-sm font-bold">Published Literature Benchmarks (Table IV — Separate Official RSNA 200-Test Protocol)</h3>
-        <p className="text-[11px] text-[#8c98ad]">{baseData?.disclaimer}</p>
-        <table className="w-full text-xs text-left">
-          <thead className="text-[10px] uppercase text-[#8c98ad] border-b border-[#e9edf5] dark:border-slate-800">
-            <tr><th className="py-2">Method</th><th>Year</th><th>Reported MAE/MAD</th><th>Reference</th></tr>
-          </thead>
-          <tbody className="divide-y divide-[#f1f5f9] dark:divide-slate-800">
-            {lit.map((l: any) => (
-              <tr key={l.method} className={l.is_proposed_model ? "bg-indigo-50/50 dark:bg-indigo-950/30 font-bold" : ""}>
-                <td className="py-2">{l.method}</td>
-                <td className="font-mono">{l.year}</td>
-                <td className="font-mono text-[#6378ec]">{l.mae !== null ? `${l.mae.toFixed(2)}m` : "Pending"}</td>
-                <td className="text-[#78859b]">{l.reference}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
   );
 };

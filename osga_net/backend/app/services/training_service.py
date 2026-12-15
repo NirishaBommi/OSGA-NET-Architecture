@@ -309,6 +309,12 @@ class TrainingManager:
         init_ckpt: str | None = None,
         amp: bool = True,
         max_samples: int = 0,
+        heat_mode: str = "standard",
+        landmark_source: str = "template",
+        landmark_csv: str | None = None,
+        kl_weight: float = 1.0,
+        coord_loss_weight: float = 0.0,
+        normalize_orientation: bool = False,
     ) -> dict[str, Any]:
         if self.status in ("running_stage1", "running_stage2"):
             return {"status": "error", "message": "Training is already in progress"}
@@ -352,6 +358,12 @@ class TrainingManager:
             "init_ckpt": init_ckpt,
             "amp": amp,
             "max_samples": max_samples,
+            "heat_mode": heat_mode,
+            "landmark_source": landmark_source,
+            "landmark_csv": landmark_csv,
+            "kl_weight": kl_weight,
+            "coord_loss_weight": coord_loss_weight,
+            "normalize_orientation": normalize_orientation,
         }
 
         self._thread = threading.Thread(target=self._run_training_loop, args=(cfg,), daemon=True)
@@ -412,13 +424,19 @@ class TrainingManager:
             no_ordinal = variant == "no_ordinal"
             no_landmark = variant == "no_landmark"
 
-            src = "none" if (model_name != "osga" or no_landmark) else "template"
-            kw = dict(img_size=cfg["img_size"], landmark_source=src, landmark_csv=None)
+            src = "none" if (model_name != "osga" or no_landmark) else str(cfg.get("landmark_source", "template"))
+            kw = dict(
+                img_size=cfg["img_size"],
+                landmark_source=src,
+                landmark_csv=cfg.get("landmark_csv"),
+                normalize_orientation=bool(cfg.get("normalize_orientation", False)),
+            )
             tl = DataLoader(BoneAgeDataset(trn, train=True, **kw), cfg["batch_size"], shuffle=True)
             vl = DataLoader(BoneAgeDataset(val, train=False, **kw), cfg["batch_size"], shuffle=False)
 
             pretrained_req = bool(cfg.get("pretrained", True))
             detach_roi_coords = bool(cfg.get("detach_roi_coords", True))
+            heat_mode = str(cfg.get("heat_mode", "standard"))
             mkw = dict(pretrained=pretrained_req)
             if model_name == "osga":
                 mkw.update(
@@ -428,6 +446,7 @@ class TrainingManager:
                     ordinal=not no_ordinal,
                     use_chron=False,
                     detach_roi_coords=detach_roi_coords,
+                    heat_mode=heat_mode,
                 )
             try:
                 model = build_model(model_name, **mkw).to(dev)
@@ -518,7 +537,11 @@ class TrainingManager:
                     b = to_device(b, dev)
                     with torch.autocast(device_type=dev.type, enabled=use_amp):
                         out = forward(model, b)
-                        loss, parts = total_loss(out, b, model, cfg["lam"], cfg["sigma"], stage)
+                        loss, parts = total_loss(
+                            out, b, model, cfg["lam"], cfg["sigma"], stage,
+                            kl_weight=float(cfg.get("kl_weight", 1.0)),
+                            coord_weight=float(cfg.get("coord_loss_weight", 0.0)),
+                        )
                     win_start = ((bidx - 1) // acc) * acc
                     win_len = min(acc, num_batches - win_start)
                     scaler.scale(loss / win_len).backward()
