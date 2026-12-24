@@ -1,7 +1,7 @@
-Subgroup,n,MAE (mo.),RMSE (mo.),Acc ≤6m (%),Acc ≤12m (%),Mean Error (mo.),Protocol
-Male,615,5.925,8.422,64.23,88.29,0.046,development split - not comparable to Table II
-Female,520,6.958,9.178,52.31,83.46,-1.25,development split - not comparable to Table II
-Younger female (≤11y),350,7.211,9.447,49.43,83.14,0.03,development split - not comparable to Table II
-Older female (>11y),170,6.438,8.599,58.24,84.12,-3.883,development split - not comparable to Table II
-Younger male (≤13y),418,6.832,9.433,56.22,84.69,0.771,development split - not comparable to Table II
-Older male (>13y),197,4.001,5.713,81.22,95.94,-1.493,development split - not comparable to Table II
+Subgroup,n,MAE (mo.),RMSE (mo.),R2,Acc ≤6m (%),Acc ≤12m (%),Mean Error (mo.),Median AE (mo.),Protocol
+Male,615,5.925,8.422,0.96,64.23,88.29,0.046,4.349,development split - not comparable to Table II
+Female,520,6.958,9.178,0.9419,52.31,83.46,-1.25,5.581,development split - not comparable to Table II
+Younger female (≤11y),350,7.211,9.447,0.8921,49.43,83.14,0.03,6.061,development split - not comparable to Table II
+Older female (>11y),170,6.438,8.599,0.7034,58.24,84.12,-3.883,4.978,development split - not comparable to Table II
+Younger male (≤13y),418,6.832,9.433,0.9352,56.22,84.69,0.771,5.176,development split - not comparable to Table II
+Older male (>13y),197,4.001,5.713,0.8685,81.22,95.94,-1.493,2.766,development split - not comparable to Table II

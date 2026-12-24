@@ -30,7 +30,16 @@ class Settings(BaseSettings):
     COOKIE_NAME: str = "osga_access_token"
     
     # Model & Runs paths
-    CKPT_PATH: str = Field(default_factory=lambda: os.environ.get("CKPT_PATH", str(BASE_DIR / "runs" / "osga" / "best.pt")))
+    CKPT_PATH: str = Field(
+        default_factory=lambda: os.environ.get(
+            "CKPT_PATH",
+            str(
+                (BASE_DIR / "runs" / "osga_rus13" / "best.pt")
+                if (BASE_DIR / "runs" / "osga_rus13" / "best.pt").exists()
+                else (BASE_DIR / "runs" / "osga" / "best.pt")
+            ),
+        )
+    )
     RUNS_DIR: str = Field(default_factory=lambda: os.environ.get("RUNS_DIR", str(BASE_DIR / "runs")))
     RESULTS_JSON: str = Field(default_factory=lambda: os.environ.get("RESULTS_JSON", str(BASE_DIR / "results" / "results.json")))
     

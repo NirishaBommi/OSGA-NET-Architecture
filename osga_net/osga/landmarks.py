@@ -23,6 +23,22 @@ NODE_NAMES = [
     "phalanx_thumb_prox", "phalanx_mid_prox",
 ]
 
+RUS13_NODE_NAMES = [
+    "radius_distal",
+    "ulna_distal",
+    "mc1",
+    "mc3",
+    "mc5",
+    "prox_phalanx_1",
+    "prox_phalanx_3",
+    "prox_phalanx_5",
+    "mid_phalanx_3",
+    "mid_phalanx_5",
+    "dist_phalanx_1",
+    "dist_phalanx_3",
+    "dist_phalanx_5",
+]
+
 LANDMARK_COLORS = [
     "#ef4444", "#f97316",
     "#f59e0b", "#eab308", "#84cc16", "#22c55e",
@@ -129,11 +145,135 @@ LANDMARK_SPECS: list[dict[str, Any]] = [
     },
     {
         "index": 12,
+        "display_index": 12,
         "internal_name": "phalanx_mid_prox",
         "display_name": "Middle Finger Proximal Phalanx",
         "region_group": "Phalanx",
         "color": LANDMARK_COLORS[12],
         "anatomical_definition": "Proximal phalanx of the third (middle) finger (distinct from the middle phalanx; normalized template height sits immediately distal to mc3_epiphysis).",
+    },
+]
+
+for _s in LANDMARK_SPECS:
+    _s.setdefault("display_index", _s["index"])
+
+RUS13_SPECS: list[dict[str, Any]] = [
+    {
+        "index": 0,
+        "display_index": 1,
+        "internal_name": "radius_distal",
+        "display_name": "Distal radius",
+        "region_group": "Forearm",
+        "color": LANDMARK_COLORS[0],
+        "anatomical_definition": "Distal radial epiphysis / metaphyseal-epiphyseal junction on the thumb side of the wrist (Point 1).",
+    },
+    {
+        "index": 1,
+        "display_index": 2,
+        "internal_name": "ulna_distal",
+        "display_name": "Distal ulna",
+        "region_group": "Forearm",
+        "color": LANDMARK_COLORS[1],
+        "anatomical_definition": "Distal ulnar epiphysis / styloid zone on the little-finger side of the wrist (Point 2).",
+    },
+    {
+        "index": 2,
+        "display_index": 3,
+        "internal_name": "mc1",
+        "display_name": "First metacarpal distal epiphysis",
+        "region_group": "Metacarpal",
+        "color": LANDMARK_COLORS[2],
+        "anatomical_definition": "Anatomically defined distal epiphyseal / head reference location of the first (thumb) metacarpal immediately proximal to MCP1, distinct from proximal CMC1/wrist and thumb proximal phalanx (Point 3).",
+    },
+    {
+        "index": 3,
+        "display_index": 4,
+        "internal_name": "mc3",
+        "display_name": "Third metacarpal distal epiphysis",
+        "region_group": "Metacarpal",
+        "color": LANDMARK_COLORS[3],
+        "anatomical_definition": "Distal head epiphyseal reference location of the third (middle finger) metacarpal immediately proximal to MCP3 (Point 4).",
+    },
+    {
+        "index": 4,
+        "display_index": 5,
+        "internal_name": "mc5",
+        "display_name": "Fifth metacarpal distal epiphysis",
+        "region_group": "Metacarpal",
+        "color": LANDMARK_COLORS[4],
+        "anatomical_definition": "Distal head epiphyseal reference location of the fifth (little finger) metacarpal immediately proximal to MCP5, distinct from MC5 proximal base and proximal phalanx (Point 5).",
+    },
+    {
+        "index": 5,
+        "display_index": 6,
+        "internal_name": "prox_phalanx_1",
+        "display_name": "First proximal phalanx epiphysis",
+        "region_group": "Proximal Phalanx",
+        "color": LANDMARK_COLORS[5],
+        "anatomical_definition": "Proximal epiphyseal reference location on the first ray (thumb) proximal phalanx distal to MCP1, distinct from first metacarpal and joint space (Point 6).",
+    },
+    {
+        "index": 6,
+        "display_index": 7,
+        "internal_name": "prox_phalanx_3",
+        "display_name": "Third proximal phalanx reference point",
+        "region_group": "Proximal Phalanx",
+        "color": LANDMARK_COLORS[6],
+        "anatomical_definition": "Proximal epiphyseal reference location on the third ray (middle finger) proximal phalanx distal to MCP3 (Point 7).",
+    },
+    {
+        "index": 7,
+        "display_index": 8,
+        "internal_name": "prox_phalanx_5",
+        "display_name": "Fifth proximal phalanx reference point",
+        "region_group": "Proximal Phalanx",
+        "color": LANDMARK_COLORS[7],
+        "anatomical_definition": "Proximal epiphyseal reference location on the fifth ray (little finger) proximal phalanx distal to MCP5 (Point 8).",
+    },
+    {
+        "index": 8,
+        "display_index": 9,
+        "internal_name": "mid_phalanx_3",
+        "display_name": "Third middle phalanx reference point",
+        "region_group": "Middle Phalanx",
+        "color": LANDMARK_COLORS[8],
+        "anatomical_definition": "Proximal epiphyseal reference location on the third ray (middle finger) middle phalanx distal to PIP3 (Point 9).",
+    },
+    {
+        "index": 9,
+        "display_index": 10,
+        "internal_name": "mid_phalanx_5",
+        "display_name": "Fifth middle phalanx reference point",
+        "region_group": "Middle Phalanx",
+        "color": LANDMARK_COLORS[9],
+        "anatomical_definition": "Proximal epiphyseal reference location on the fifth ray (little finger) middle phalanx distal to PIP5 (Point 10).",
+    },
+    {
+        "index": 10,
+        "display_index": 11,
+        "internal_name": "dist_phalanx_1",
+        "display_name": "First distal phalanx reference point",
+        "region_group": "Distal Phalanx",
+        "color": LANDMARK_COLORS[10],
+        "anatomical_definition": "Distal phalanx epiphyseal reference location of the first ray (thumb) distal to IP1, placed on the distal phalanx rather than proximal phalanx or outside bone (Point 11).",
+    },
+    {
+        "index": 11,
+        "display_index": 12,
+        "internal_name": "dist_phalanx_3",
+        "display_name": "Third distal phalanx reference point",
+        "region_group": "Distal Phalanx",
+        "color": LANDMARK_COLORS[11],
+        "anatomical_definition": "Distal phalanx reference location of the third ray (middle finger) distal to DIP3 (Point 12).",
+    },
+    {
+        "index": 12,
+        "display_index": 13,
+        "internal_name": "dist_phalanx_5",
+        "display_name": "Fifth distal phalanx reference point",
+        "region_group": "Distal Phalanx",
+        "color": LANDMARK_COLORS[12],
+        "anatomical_definition": "Distal phalanx reference location of the fifth ray (little finger) distal to DIP5 (Point 13).",
     },
 ]
 
@@ -149,9 +289,26 @@ EDGES = [
 ]
 
 
-def build_adjacency() -> np.ndarray:
+# Fixed anatomical adjacency for TW-RUS 13 regions (20 undirected biological edges):
+# Radius/Ulna -> 1st/3rd/5th Metacarpals -> Proximal (1/3/5) -> Middle (3/5) -> Distal (1/3/5),
+# plus symmetric cross-ray edges across matching phalangeal/metacarpal levels.
+RUS13_EDGES = [
+    (0, 1),
+    (0, 2), (0, 3), (1, 3), (1, 4),
+    (2, 3), (3, 4),
+    (2, 5), (5, 10),
+    (3, 6), (6, 8), (8, 11),
+    (4, 7), (7, 9), (9, 12),
+    (5, 6), (6, 7),
+    (8, 9),
+    (10, 11), (11, 12),
+]
+
+
+def build_adjacency(scheme: str = "legacy13") -> np.ndarray:
+    edges = get_landmark_scheme(scheme)["edges"]
     A = np.eye(NUM_NODES, dtype=np.float32)
-    for i, j in EDGES:
+    for i, j in edges:
         A[i, j] = A[j, i] = 1.0
     return A
 
@@ -163,6 +320,41 @@ TEMPLATE = np.array([
     [0.82, 0.62], [0.68, 0.45], [0.52, 0.42], [0.38, 0.45], [0.24, 0.52],
     [0.90, 0.48], [0.52, 0.28],
 ], dtype=np.float32)
+
+# TW-RUS 13 fallback normalised (x, y) inside upright hand bbox (fingers up, thumb on image right).
+# Matches distal epiphyses for MC1 (pt 3) and MC5 (pt 5), 1st prox phalanx (pt 6), 1st dist phalanx (pt 11).
+RUS13_TEMPLATE = np.array([
+    [0.57, 0.84], [0.41, 0.84],
+    [0.77, 0.56], [0.51, 0.48], [0.29, 0.49],
+    [0.83, 0.49], [0.51, 0.38], [0.23, 0.42],
+    [0.51, 0.25], [0.18, 0.33],
+    [0.91, 0.41], [0.51, 0.13], [0.15, 0.26],
+], dtype=np.float32)
+
+LANDMARK_SCHEMES: dict[str, dict[str, Any]] = {
+    "legacy13": {
+        "scheme": "legacy13",
+        "node_names": NODE_NAMES,
+        "specs": LANDMARK_SPECS,
+        "edges": EDGES,
+        "template": TEMPLATE,
+        "display_index_base": 0,
+    },
+    "rus13": {
+        "scheme": "rus13",
+        "node_names": RUS13_NODE_NAMES,
+        "specs": RUS13_SPECS,
+        "edges": RUS13_EDGES,
+        "template": RUS13_TEMPLATE,
+        "display_index_base": 1,
+    },
+}
+
+
+def get_landmark_scheme(scheme: str = "legacy13") -> dict[str, Any]:
+    if scheme not in LANDMARK_SCHEMES:
+        raise ValueError(f"Unsupported landmark_scheme '{scheme}'; expected 'legacy13' or 'rus13'")
+    return LANDMARK_SCHEMES[scheme]
 
 
 def is_inverted_film(gray: np.ndarray) -> bool:
@@ -203,36 +395,64 @@ def _clear_collimator_border_artifacts(mask: np.ndarray) -> np.ndarray:
     return cleaned if np.any(cleaned) else mask
 
 
-def detect_hand_roi(gray: np.ndarray) -> dict[str, Any]:
-    """Segment the hand+wrist foreground using border-safe inversion handling, CLAHE contrast boost, and Otsu."""
+def detect_hand_roi(gray: np.ndarray, crop_pad_box: tuple[int, int, int, int] | None = None) -> dict[str, Any]:
+    """Segment hand+wrist foreground using padding-aware rim masking, non-CLAHE stretch, and palm distance scoring."""
     h, w = gray.shape[:2]
     inverted = is_inverted_film(gray)
     work = (255 - gray) if inverted else gray.copy()
 
-    # Suppress outermost scanner rim halo so white edges never connect to or hijack thresholding
-    rim_frac = 0.038 if min(h, w) >= 256 else 0.02
-    my, mx = max(2, int(rim_frac * h)), max(2, int(rim_frac * w))
-    bg_fill = int(np.median(work[my:min(h, my + max(4, h // 12)), mx:min(w, mx + max(4, w // 12))]))
-    work_safe = work.copy()
-    work_safe[:my, :] = bg_fill
-    work_safe[-my:, :] = bg_fill
-    work_safe[:, :mx] = bg_fill
-    work_safe[:, -mx:] = bg_fill
+    if crop_pad_box is not None:
+        rx0, ry0, rx1, ry1 = crop_pad_box
+    else:
+        col_std = work.std(axis=0)
+        row_std = work.std(axis=1)
+        active_cols = np.where(col_std > 1.5)[0]
+        active_rows = np.where(row_std > 1.5)[0]
+        if active_cols.size > 32 and active_rows.size > 32:
+            rx0, rx1 = int(active_cols[0]), int(active_cols[-1]) + 1
+            ry0, ry1 = int(active_rows[0]), int(active_rows[-1]) + 1
+        else:
+            rx0, ry0, rx1, ry1 = 0, 0, w, h
 
-    # Clip specular metallic markers (98.5th pct) + CLAHE so soft-tissue hand silhouette separates from background
-    hi = float(np.percentile(work_safe, 98.5))
-    lo = float(np.percentile(work_safe, 1.0))
+    rw, rh = max(16, rx1 - rx0), max(16, ry1 - ry0)
+    my = max(2, int(0.048 * rh))
+    mx = max(2, int(0.048 * rw))
+    iy0, iy1 = min(h, ry0 + my), max(0, ry1 - my)
+    ix0, ix1 = min(w, rx0 + mx), max(0, rx1 - mx)
+    inner = work[iy0:max(iy0 + 4, iy1), ix0:max(ix0 + 4, ix1)]
+    bg_fill = int(np.percentile(inner, 10)) if inner.size else int(np.percentile(work, 10))
+
+    work_safe = np.full_like(work, bg_fill)
+    if iy1 > iy0 + 16 and ix1 > ix0 + 16:
+        work_safe[iy0:iy1, ix0:ix1] = work[iy0:iy1, ix0:ix1]
+        active_vals = work_safe[iy0:iy1, ix0:ix1]
+    else:
+        work_safe = work.copy()
+        active_vals = work_safe
+
+    hi = float(np.percentile(active_vals, 99.0))
+    lo = float(np.percentile(active_vals, 5.0))
     if hi > lo + 5.0:
         work_norm = np.clip((work_safe.astype(np.float32) - lo) * (255.0 / (hi - lo)), 0, 255).astype(np.uint8)
     else:
         work_norm = work_safe
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    blur = cv2.GaussianBlur(clahe.apply(work_norm), (5, 5), 0)
-    _, thresh = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    k_sz = max(5, min(15, (int(0.008 * min(h, w)) // 2) * 2 + 1))
+
+    blur = cv2.GaussianBlur(work_norm, (7, 7), 0)
+    t_otsu, thresh = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    fg_frac = float((thresh[iy0:iy1, ix0:ix1] > 0).mean()) if (iy1 > iy0 + 16 and ix1 > ix0 + 16) else float((thresh > 0).mean())
+    if fg_frac > 0.65:
+        vals_act = blur[iy0:iy1, ix0:ix1] if (iy1 > iy0 + 16 and ix1 > ix0 + 16) else blur
+        med_bg = float(np.percentile(vals_act, 45))
+        thresh = np.where(blur > max(float(t_otsu) + 15.0, med_bg + 18.0), np.uint8(255), np.uint8(0))
+    elif fg_frac < 0.08:
+        vals_act = blur[iy0:iy1, ix0:ix1] if (iy1 > iy0 + 16 and ix1 > ix0 + 16) else blur
+        bg_med = float(np.percentile(vals_act, 25))
+        thresh = np.where(blur > bg_med + 10.0, np.uint8(255), np.uint8(0))
+
+    k_sz = max(5, min(13, (int(0.008 * min(h, w)) // 2) * 2 + 1))
     k5 = np.ones((k_sz, k_sz), np.uint8)
     m = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, k5)
-    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, k5)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     m = _clear_collimator_border_artifacts(m)
 
     num, labels, stats, _ = cv2.connectedComponentsWithStats(m)
@@ -240,25 +460,52 @@ def detect_hand_roi(gray: np.ndarray) -> dict[str, Any]:
         return {
             "bbox": (0.05, 0.05, 0.95, 0.95),
             "mask": m,
+            "work_norm": work_norm,
             "inverted_film": inverted,
             "area_frac": 0.0,
             "fallback_used": True,
         }
-    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    x, y, bw, bh, area = stats[k]
-    area_frac = float(area) / float(max(1, h * w))
-    if area_frac < 0.03:
+
+    dt_all = cv2.distanceTransform(m, cv2.DIST_L2, 5)
+    best_k, best_score = 0, -1.0
+    min_r_req = max(6.0, 0.025 * min(h, w))
+    for c in range(1, num):
+        x, y, bw, bh, area = stats[c]
+        if area < 0.03 * h * w:
+            continue
+        max_r = float(dt_all[labels == c].max())
+        solidity_box = float(area) / max(1.0, float(bw * bh))
+        if max_r < min_r_req or (bw > 0.85 * rw and bh > 0.88 * rh and solidity_box < 0.25):
+            continue
+        sc_c = float(area) * min(max_r, 40.0)
+        if sc_c > best_score:
+            best_score = sc_c
+            best_k = c
+
+    if best_k == 0:
         return {
             "bbox": (0.05, 0.05, 0.95, 0.95),
             "mask": m,
+            "work_norm": work_norm,
             "inverted_film": inverted,
-            "area_frac": area_frac,
+            "area_frac": 0.0,
             "fallback_used": True,
         }
-    hand_mask = np.where(labels == k, np.uint8(255), np.uint8(0))
+
+    hand_mask = np.where(labels == best_k, np.uint8(255), np.uint8(0))
+    contours, _ = cv2.findContours(hand_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if contours:
+        largest_c = max(contours, key=cv2.contourArea)
+        cv2.drawContours(hand_mask, [largest_c], -1, 255, -1)
+        x, y, bw, bh = cv2.boundingRect(largest_c)
+        area = int(stats[best_k, cv2.CC_STAT_AREA])
+    else:
+        x, y, bw, bh, area = stats[best_k]
+    area_frac = float(area) / float(max(1, h * w))
     return {
         "bbox": (float(x / w), float(y / h), float((x + bw) / w), float((y + bh) / h)),
         "mask": hand_mask,
+        "work_norm": work_norm,
         "inverted_film": inverted,
         "area_frac": area_frac,
         "fallback_used": False,
@@ -336,12 +583,16 @@ def estimate_hand_orientation(gray: np.ndarray, roi: dict[str, Any] | None = Non
         """Return (score_endA_is_fingers - endB_is_fingers, 1 if vertical else 0)."""
         rh, rw = m2d.shape
         q = max(4, rh // 5)
-        top_band = m2d[:q, :]
-        bot_band = m2d[-q:, :]
-        top_segs = float(np.mean([_count_segments_1d(top_band[r]) for r in range(top_band.shape[0])]))
-        bot_segs = float(np.mean([_count_segments_1d(bot_band[r]) for r in range(bot_band.shape[0])]))
-        top_fill = float(top_band.mean() / 255.0)
-        bot_fill = float(bot_band.mean() / 255.0)
+        top_band = (m2d[:q, :] > 0).astype(np.int8)
+        bot_band = (m2d[-q:, :] > 0).astype(np.int8)
+        if top_band.shape[1] > 1:
+            top_segs = float((((top_band[:, 1:] == 1) & (top_band[:, :-1] == 0)).sum(axis=1) + top_band[:, 0]).mean())
+            bot_segs = float((((bot_band[:, 1:] == 1) & (bot_band[:, :-1] == 0)).sum(axis=1) + bot_band[:, 0]).mean())
+        else:
+            top_segs = float(top_band[:, 0].mean())
+            bot_segs = float(bot_band[:, 0].mean())
+        top_fill = float(top_band.mean())
+        bot_fill = float(bot_band.mean())
         # Fingers zone has multiple gaps (higher segment count) and less continuous area near the very tip
         return (top_segs - bot_segs) + 1.5 * (bot_fill - top_fill), 1
 
@@ -392,31 +643,377 @@ def hand_bbox(gray: np.ndarray):
     return detect_hand_roi(gray)["bbox"]
 
 
-def template_landmarks_with_meta(gray: np.ndarray) -> tuple[np.ndarray, dict[str, Any]]:
-    """Weak-supervision Otsu+template landmarks adapted to detected hand orientation and thumb side.
+def _snap_ray_joint_vec(
+    p0: np.ndarray,
+    p1: np.ndarray,
+    s_center: float,
+    s_half_win: float,
+    dist: np.ndarray,
+    wn: np.ndarray,
+    search_r_px: float = 12.0,
+    dist_weight: float = 1.5,
+) -> np.ndarray:
+    """Vectorized 1D bone-ray joint/epiphysis snap along ray p0 -> p1 within the hand mask ridge."""
+    p0 = np.asarray(p0, dtype=np.float64)
+    p1 = np.asarray(p1, dtype=np.float64)
+    v = p1 - p0
+    L = float(np.linalg.norm(v))
+    if L < 1e-4:
+        return p0
+    u = v / L
+    perp = np.array([-u[1], u[0]])
+    h, w = dist.shape
 
+    ss = np.linspace(max(0.05, s_center - s_half_win), min(0.95, s_center + s_half_win), 15)
+    n_t = max(3, int(2 * search_r_px) + 1)
+    ts = np.linspace(-search_r_px, search_r_px, n_t)
+
+    # bases: (15, 2), grid: (15, n_t, 2)
+    bases = p0[None, :] + ss[:, None] * v[None, :]
+    pts = bases[:, None, :] + ts[None, :, None] * perp[None, None, :]
+    ix = np.rint(pts[..., 0]).astype(np.int32)
+    iy = np.rint(pts[..., 1]).astype(np.int32)
+    in_bounds = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+    ixc = np.clip(ix, 0, w - 1)
+    iyc = np.clip(iy, 0, h - 1)
+    dvals = dist[iyc, ixc].astype(np.float64)
+    wvals = wn[iyc, ixc].astype(np.float64)
+    in_mask = in_bounds & (dvals > 0.0)
+
+    # Pick ridge point along perpendicular scan at each fraction s
+    ridge_score = dvals * dist_weight + 0.06 * wvals - 0.14 * np.abs(ts)[None, :]
+    ridge_score = np.where(in_mask, ridge_score, -1e9)
+    best_t_idx = np.argmax(ridge_score, axis=1)
+    row_has = in_mask.any(axis=1)
+
+    row_arange = np.arange(len(ss))
+    cand_pts = pts[row_arange, best_t_idx]  # (15, 2)
+    cand_ix = np.clip(np.rint(cand_pts[:, 0]).astype(np.int32), 0, w - 1)
+    cand_iy = np.clip(np.rint(cand_pts[:, 1]).astype(np.int32), 0, h - 1)
+    cand_w = wn[cand_iy, cand_ix].astype(np.float64)
+    bias = -4.0 * ((ss - s_center) / max(1e-3, s_half_win)) ** 2
+    if np.any(row_has):
+        best_s_idx = int(np.argmax(np.where(row_has, cand_w + bias, -1e9)))
+        return cand_pts[best_s_idx]
+
+    # Fallback local 2D mask snap around s_center if curved digit exceeds search_r_px
+    base_c = p0 + s_center * v
+    ix0, iy0 = int(round(np.clip(base_c[0], 0, w - 1))), int(round(np.clip(base_c[1], 0, h - 1)))
+    r2 = int(max(24, search_r_px * 1.8))
+    y0, y1 = max(0, iy0 - r2), min(h, iy0 + r2 + 1)
+    x0, x1 = max(0, ix0 - r2), min(w, ix0 + r2 + 1)
+    sub_d = dist[y0:y1, x0:x1]
+    if np.any(sub_d > 0):
+        yy, xx = np.where(sub_d > 0)
+        d2 = (xx + x0 - base_c[0]) ** 2 + (yy + y0 - base_c[1]) ** 2
+        best_j = int(np.argmax(sub_d[yy, xx] * 2.5 - 0.6 * np.sqrt(d2)))
+        return np.array([float(xx[best_j] + x0), float(yy[best_j] + y0)], dtype=np.float64)
+    return base_c
+
+
+def _clamp_anchor_in_row(hand: np.ndarray, row_y: int, target_x: float, x_frac_fallback: float) -> np.ndarray:
+    h, w = hand.shape
+    ry = int(np.clip(round(row_y), 0, h - 1))
+    xs = np.where(hand[ry] > 0)[0]
+    if xs.size == 0:
+        for dy in range(1, 30):
+            for cand in (ry - dy, ry + dy):
+                if 0 <= cand < h:
+                    xs = np.where(hand[cand] > 0)[0]
+                    if xs.size:
+                        ry = cand
+                        break
+            if xs.size:
+                break
+    if xs.size == 0:
+        return np.array([float(np.clip(target_x, 0, w - 1)), float(ry)], dtype=np.float64)
+    xL, xR = float(xs[0]), float(xs[-1])
+    span = max(1.0, xR - xL)
+    lo = xL + 0.14 * span
+    hi = xR - 0.14 * span
+    cx = float(np.clip(target_x, lo, hi))
+    if target_x < lo or target_x > hi:
+        cx = xL + x_frac_fallback * span
+    return np.array([cx, float(ry)], dtype=np.float64)
+
+
+def localize_rus13_geometric(
+    gray: np.ndarray,
+    roi: dict[str, Any] | None = None,
+    orient: dict[str, Any] | None = None,
+    crop_pad_box: tuple[int, int, int, int] | None = None,
+) -> tuple[np.ndarray | None, dict[str, Any]]:
+    """Image-driven anatomical bone-ray localizer for all 13 TW-RUS regions in an upright hand frame."""
+    roi = roi if roi is not None else detect_hand_roi(gray, crop_pad_box=crop_pad_box)
+    if roi.get("fallback_used") or not np.any(roi["mask"]):
+        return None, {"ok": False, "reason": "segmentation_fallback"}
+
+    hand = roi["mask"]
+    h, w = hand.shape[:2]
+    wn = roi.get("work_norm")
+    if wn is None:
+        wn = gray
+    orient = orient if orient is not None else estimate_hand_orientation(gray, roi=roi)
+
+    dist = cv2.distanceTransform(hand, cv2.DIST_L2, 5)
+    bx0, by0, bx1, by1 = [int(round(v * d)) for v, d in zip(roi["bbox"], (w, h, w, h))]
+    bh = max(16, by1 - by0)
+    palm_mask = np.zeros_like(dist)
+    py_lo = by0 + int(0.42 * bh)
+    py_hi = by0 + int(0.76 * bh)
+    palm_mask[py_lo:py_hi, bx0:bx1] = dist[py_lo:py_hi, bx0:bx1]
+    palm_cy, palm_cx = np.unravel_index(int(np.argmax(palm_mask)), dist.shape)
+    R_palm = float(dist[palm_cy, palm_cx])
+    if R_palm < 6.0:
+        return None, {"ok": False, "reason": "small_palm_radius"}
+
+    # Locate FIRST wrist constriction row below palm (top of wrist/radiocarpal plateau)
+    w_y_lo = min(h - 6, int(round(palm_cy + 0.55 * R_palm)))
+    w_y_hi = min(h - 3, int(round(palm_cy + 1.45 * R_palm)), by1 - 2)
+    wrist_widths = []
+    for yy in range(w_y_lo, max(w_y_lo + 1, w_y_hi)):
+        xs_row = np.where(hand[yy] > 0)[0]
+        if xs_row.size > 6:
+            wrist_widths.append((int(xs_row[-1] - xs_row[0]), yy, int(xs_row[0]), int(xs_row[-1])))
+    if wrist_widths:
+        min_w = min(t[0] for t in wrist_widths)
+        near_min = [t for t in wrist_widths if t[0] <= min_w * 1.06]
+        _, y_wrist, wx0, wx1 = near_min[0]
+        w_cx = 0.5 * (wx0 + wx1)
+    else:
+        y_wrist = min(h - 10, int(round(palm_cy + 0.95 * R_palm)))
+        w_cx = float(palm_cx)
+
+    anchor = np.array([palm_cx, palm_cy + 0.12 * R_palm], dtype=np.float64)
+    contours, _ = cv2.findContours(hand, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contours:
+        return None, {"ok": False, "reason": "no_contour"}
+    cnt = max(contours, key=cv2.contourArea)
+    pts = cnt[:, 0, :].astype(np.float64)
+    upper = pts[pts[:, 1] < (y_wrist + 0.10 * R_palm)]
+    if len(upper) < 20:
+        return None, {"ok": False, "reason": "sparse_upper_contour"}
+
+    dx = upper[:, 0] - anchor[0]
+    dy = anchor[1] - upper[:, 1]
+    theta = np.degrees(np.arctan2(dx, dy))
+    rad = np.hypot(dx, dy)
+
+    bins = np.arange(-115, 117, 2)
+    centers = 0.5 * (bins[:-1] + bins[1:])
+    r_prof = np.zeros(len(centers), dtype=np.float64)
+    pt_prof = np.zeros((len(centers), 2), dtype=np.float64)
+    for b in range(len(centers)):
+        sel = (theta >= bins[b]) & (theta < bins[b + 1])
+        if np.any(sel):
+            j = int(np.argmax(rad[sel]))
+            r_prof[b] = rad[sel][j]
+            pt_prof[b] = upper[sel][j]
+    valid_b = r_prof > 0
+    if valid_b.sum() < 15:
+        return None, {"ok": False, "reason": "sparse_contour"}
+
+    r_sm = np.convolve(np.pad(r_prof, 2, mode="edge"), np.ones(5) / 5.0, mode="valid")
+    peaks: list[int] = []
+    for b in range(2, len(centers) - 2):
+        if r_prof[b] > 1.32 * R_palm and r_sm[b] >= r_sm[b - 1] and r_sm[b] >= r_sm[b + 1] and r_sm[b] > r_sm[b - 2] and r_sm[b] > r_sm[b + 2]:
+            if peaks and (centers[b] - centers[peaks[-1]]) < 10.0:
+                if r_prof[b] > r_prof[peaks[-1]]:
+                    peaks[-1] = b
+            else:
+                peaks.append(b)
+
+    thumb_right = True
+    if orient.get("thumb_side") in ("left", "right") and orient.get("thumb_confidence", 0.0) >= 0.45:
+        thumb_right = (orient["thumb_side"] == "right")
+    elif len(peaks) >= 4:
+        left_p, right_p = pt_prof[peaks[0]], pt_prof[peaks[-1]]
+        l_score = (left_p[1] - anchor[1]) * 0.4 + abs(centers[peaks[0]])
+        r_score = (right_p[1] - anchor[1]) * 0.4 + abs(centers[peaks[-1]])
+        thumb_right = r_score >= l_score
+
+    c_signed = centers if thumb_right else -centers
+    peaks_u2t = sorted(peaks, key=lambda b: c_signed[b])
+    top_b = min(peaks_u2t, key=lambda b: pt_prof[b, 1]) if peaks_u2t else int(np.argmin(np.where(valid_b, pt_prof[:, 1], 1e9)))
+    tilt_deg = float(c_signed[top_b])
+
+    if len(peaks_u2t) == 5:
+        b5, _, b3, _, b1 = peaks_u2t
+    else:
+        mid_cands = [b for b in peaks_u2t if abs(c_signed[b] - tilt_deg) < 22.0]
+        b3 = min(mid_cands, key=lambda b: pt_prof[b, 1]) if mid_cands else top_b
+        th_cands = [b for b in peaks_u2t if c_signed[b] >= c_signed[b3] + 22.0]
+        if th_cands:
+            b1 = max(th_cands, key=lambda b: c_signed[b])
+        else:
+            mask_th = (c_signed >= c_signed[b3] + 25.0) & valid_b
+            b1 = int(np.argmax(np.where(mask_th, r_prof, -1.0))) if np.any(mask_th) else b3
+        ul_cands = [b for b in peaks_u2t if c_signed[b] <= c_signed[b3] - 18.0]
+        if ul_cands:
+            b5 = min(ul_cands, key=lambda b: c_signed[b])
+        else:
+            mask_ul = (c_signed <= c_signed[b3] - 20.0) & valid_b
+            b5 = int(np.argmax(np.where(mask_ul, r_prof, -1.0))) if np.any(mask_ul) else b3
+
+    T1, T3, T5 = pt_prof[b1], pt_prof[b3], pt_prof[b5]
+
+    ax3 = T3 - np.array([w_cx, y_wrist])
+    ax3_u = ax3 / max(1e-6, float(np.linalg.norm(ax3)))
+    radial_u = np.array([-ax3_u[1], ax3_u[0]])
+    if not thumb_right:
+        radial_u = -radial_u
+
+    # Distal Radius (1) & Distal Ulna (2) strictly below carpal cleft at distal metaphysis
+    raw_forearm_y = min(float(by1) - max(6.0, 0.14 * R_palm), float(y_wrist) + 0.35 * R_palm)
+    row_f = int(np.clip(round(raw_forearm_y), 0, h - 1))
+    xs_f = np.where(hand[row_f] > 0)[0]
+    if xs_f.size >= 8:
+        fx0, fx1 = float(xs_f[0]), float(xs_f[-1])
+        f_span = max(8.0, fx1 - fx0)
+        if thumb_right:
+            r_fracs, u_fracs = (0.58, 0.80), (0.20, 0.40)
+        else:
+            r_fracs, u_fracs = (0.20, 0.42), (0.60, 0.80)
+        r0 = int(fx0 + r_fracs[0] * f_span)
+        r1 = max(r0 + 1, int(fx0 + r_fracs[1] * f_span))
+        u0 = int(fx0 + u_fracs[0] * f_span)
+        u1 = max(u0 + 1, int(fx0 + u_fracs[1] * f_span))
+        r_slice = wn[max(0, row_f - 4):min(h, row_f + 5), r0:r1]
+        u_slice = wn[max(0, row_f - 4):min(h, row_f + 5), u0:u1]
+        rx_off = int(np.argmax(r_slice.mean(axis=0))) if r_slice.size else (r1 - r0) // 2
+        ux_off = int(np.argmax(u_slice.mean(axis=0))) if u_slice.size else (u1 - u0) // 2
+        p_radius = np.array([float(r0 + rx_off), float(row_f)], dtype=np.float64)
+        p_ulna = np.array([float(u0 + ux_off), float(row_f)], dtype=np.float64)
+    else:
+        p_radius = np.array([w_cx, raw_forearm_y]) + 0.30 * R_palm * radial_u
+        p_ulna = np.array([w_cx, raw_forearm_y]) - 0.30 * R_palm * radial_u
+
+    # Palm-carpal anchors clamped inside segmented hand silhouette
+    palm_c = np.array([palm_cx, palm_cy], dtype=np.float64)
+    raw_cmc3 = palm_c - ax3_u * (0.28 * R_palm)
+    raw_cmc5 = raw_cmc3 - radial_u * (0.58 * R_palm)
+    raw_cmc1 = raw_cmc3 + radial_u * (0.48 * R_palm)
+    cmc3 = _clamp_anchor_in_row(hand, int(round(raw_cmc3[1])), raw_cmc3[0], 0.50)
+    cmc5 = _clamp_anchor_in_row(hand, int(round(raw_cmc5[1])), raw_cmc5[0], 0.16 if thumb_right else 0.84)
+    cmc1 = _clamp_anchor_in_row(hand, int(round(raw_cmc1[1])), raw_cmc1[0], 0.84 if thumb_right else 0.16)
+
+    scale = min(h, w) / 384.0
+    # Ray 3 (Middle): 4=MC3 distal epiphysis, 7=Prox, 9=Mid, 12=Dist
+    pt4 = _snap_ray_joint_vec(cmc3, T3, 0.36, 0.04, dist, wn, search_r_px=8 * scale, dist_weight=0.5)
+    pt7 = _snap_ray_joint_vec(cmc3, T3, 0.48, 0.04, dist, wn, search_r_px=10 * scale, dist_weight=1.2)
+    pt9 = _snap_ray_joint_vec(cmc3, T3, 0.66, 0.04, dist, wn, search_r_px=9 * scale, dist_weight=1.4)
+    pt12 = _snap_ray_joint_vec(cmc3, T3, 0.82, 0.04, dist, wn, search_r_px=8 * scale, dist_weight=1.4)
+
+    # Ray 5 (Little): trace phalanges first, then locate 5th MC distal head proximal to Pt 8 with dist_weight=0 (no MC4 drift!)
+    pt8 = _snap_ray_joint_vec(cmc5, T5, 0.51, 0.04, dist, wn, search_r_px=16 * scale, dist_weight=1.8)
+    pt10 = _snap_ray_joint_vec(cmc5, T5, 0.67, 0.04, dist, wn, search_r_px=14 * scale, dist_weight=1.8)
+    pt13 = _snap_ray_joint_vec(cmc5, T5, 0.82, 0.04, dist, wn, search_r_px=12 * scale, dist_weight=1.8)
+    pt5 = _snap_ray_joint_vec(cmc5, pt8, 0.81, 0.05, dist, wn, search_r_px=5 * scale, dist_weight=0.0)
+
+    # Ray 1 (Thumb): 3=MC1 distal epiphysis (prox to MCP1), 6=1st proximal phalanx epiphysis, 11=1st distal phalanx
+    pt3 = _snap_ray_joint_vec(cmc1, T1, 0.45, 0.04, dist, wn, search_r_px=12 * scale, dist_weight=0.4)
+    pt6 = _snap_ray_joint_vec(cmc1, T1, 0.61, 0.04, dist, wn, search_r_px=15 * scale, dist_weight=1.5)
+    pt11 = _snap_ray_joint_vec(cmc1, T1, 0.83, 0.04, dist, wn, search_r_px=13 * scale, dist_weight=1.6)
+
+    pts_px = np.array([
+        p_radius, p_ulna,
+        pt3, pt4, pt5,
+        pt6, pt7, pt8,
+        pt9, pt10,
+        pt11, pt12, pt13,
+    ], dtype=np.float64)
+    ix = np.clip(np.rint(pts_px[:, 0]).astype(np.int32), 0, w - 1)
+    iy = np.clip(np.rint(pts_px[:, 1]).astype(np.int32), 0, h - 1)
+    in_mask_valid = (hand[iy, ix] > 0)
+    pts_norm = np.clip(pts_px / np.array([w, h], dtype=np.float64), 0.0, 1.0).astype(np.float32)
+    return pts_norm, {
+        "ok": True,
+        "valid_mask": in_mask_valid.astype(bool),
+        "n_peaks": len(peaks),
+        "thumb_right": thumb_right,
+    }
+
+
+def _rot_norm_to_orig(lm: np.ndarray, k90: int) -> np.ndarray:
+    """Invert np.rot90(img, k=k90) on normalized [0, 1]^2 (x, y) coordinates."""
+    k = int(k90) % 4
+    if k == 0:
+        return lm
+    out = lm.copy()
+    x_r, y_r = lm[:, 0], lm[:, 1]
+    if k == 1:
+        out[:, 0], out[:, 1] = 1.0 - y_r, x_r
+    elif k == 2:
+        out[:, 0], out[:, 1] = 1.0 - x_r, 1.0 - y_r
+    elif k == 3:
+        out[:, 0], out[:, 1] = y_r, 1.0 - x_r
+    return out
+
+
+def template_landmarks_with_meta(
+    gray: np.ndarray,
+    scheme: str = "legacy13",
+    crop_pad_box: tuple[int, int, int, int] | None = None,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Weak-supervision anatomical landmarks adapted to detected hand silhouette, orientation, and thumb side.
+
+    For `rus13`, traces the actual hand mask, wrist constriction, and 1st/3rd/5th bone rays so every landmark
+    remains inside the corresponding bone region rather than using a blind bounding-box rectangle.
     Always labeled as pseudo-landmarks (`source='template_pseudo_landmark'`), NEVER expert GT.
     """
-    roi = detect_hand_roi(gray)
+    scheme_info = get_landmark_scheme(scheme)
+    roi = detect_hand_roi(gray, crop_pad_box=crop_pad_box)
     orient = estimate_hand_orientation(gray, roi=roi)
+
+    if scheme_info["scheme"] == "rus13" and not roi.get("fallback_used"):
+        rot_k90 = int(orient.get("rotation_k90", 0)) % 4
+        if rot_k90 != 0 and orient.get("needs_orientation_correction"):
+            h, w = gray.shape[:2]
+            gray_up = np.ascontiguousarray(np.rot90(gray, k=rot_k90))
+            roi_up = detect_hand_roi(gray_up)
+            ori_up = estimate_hand_orientation(gray_up, roi=roi_up)
+            lm_up, gmeta = localize_rus13_geometric(gray_up, roi=roi_up, orient=ori_up)
+            lm_geo = _rot_norm_to_orig(lm_up, rot_k90) if lm_up is not None else None
+        else:
+            lm_geo, gmeta = localize_rus13_geometric(gray, roi=roi, orient=orient, crop_pad_box=crop_pad_box)
+
+        if lm_geo is not None:
+            lm_geo = np.clip(lm_geo, 0.0, 1.0).astype(np.float32)
+            valid_mask = gmeta.get("valid_mask", np.ones(NUM_NODES, dtype=bool))
+            meta = {
+                "source": "template_pseudo_landmark",
+                "method": "anatomical_bone_ray_tracer",
+                "landmark_scheme": "rus13",
+                "is_ground_truth": False,
+                "valid_mask": [bool(v) for v in valid_mask],
+                "bbox_norm": roi["bbox"],
+                "inverted_film": roi["inverted_film"],
+                "fallback_bbox": False,
+                "n_finger_peaks": gmeta.get("n_peaks"),
+                **orient,
+            }
+            return lm_geo, meta
+
     x0, y0, x1, y1 = roi["bbox"]
-    lm = TEMPLATE.copy()
+    lm = scheme_info["template"].copy()
     if orient["thumb_side"] == "left":
         lm[:, 0] = 1.0 - lm[:, 0]
     if orient["rotation_k90"] == 2:
         lm[:, 1] = 1.0 - lm[:, 1]
     elif orient["rotation_k90"] == 1:
-        # Fingers pointing right -> swap axes appropriately
         lm = np.stack([1.0 - lm[:, 1], lm[:, 0]], axis=1)
     elif orient["rotation_k90"] == 3:
-        # Fingers pointing left
         lm = np.stack([lm[:, 1], 1.0 - lm[:, 0]], axis=1)
     lm[:, 0] = x0 + lm[:, 0] * (x1 - x0)
     lm[:, 1] = y0 + lm[:, 1] * (y1 - y0)
     lm = np.clip(lm, 0.0, 1.0).astype(np.float32)
+    valid_fallback = [False] * NUM_NODES if roi["fallback_used"] else [True] * NUM_NODES
     meta = {
         "source": "template_pseudo_landmark",
+        "method": "bbox_template_fallback" if roi["fallback_used"] else "bbox_template",
+        "landmark_scheme": scheme_info["scheme"],
         "is_ground_truth": False,
+        "valid_mask": valid_fallback,
         "bbox_norm": roi["bbox"],
         "inverted_film": roi["inverted_film"],
         "fallback_bbox": roi["fallback_used"],
@@ -425,14 +1022,14 @@ def template_landmarks_with_meta(gray: np.ndarray) -> tuple[np.ndarray, dict[str
     return lm, meta
 
 
-def template_landmarks(gray: np.ndarray) -> np.ndarray:
-    lm, _ = template_landmarks_with_meta(gray)
+def template_landmarks(gray: np.ndarray, scheme: str = "legacy13", crop_pad_box: tuple[int, int, int, int] | None = None) -> np.ndarray:
+    lm, _ = template_landmarks_with_meta(gray, scheme=scheme, crop_pad_box=crop_pad_box)
     return lm
 
 
 class LandmarkTable:
     """Reads a CSV: id (or image_id), x0,y0,...,x12,y12 with coordinates normalised to the ORIGINAL image
-    (0..1 of width/height). NaN = missing landmark."""
+    (0..1 of width/height). Optional visibility columns v0..v12 (v<=0 -> NaN/missing). NaN = missing landmark."""
 
     def __init__(self, path: str):
         df = pd.read_csv(path, comment="#")
@@ -444,7 +1041,18 @@ class LandmarkTable:
         missing = [c for c in cols if c not in df.columns]
         if missing:
             raise ValueError(f"landmark csv missing columns, e.g. {missing[:4]}")
-        self.table = {r["id"]: r[cols].to_numpy(np.float32).reshape(NUM_NODES, 2) for _, r in df.iterrows()}
+        vcols = [f"v{i}" for i in range(NUM_NODES)]
+        has_vis = all(c in df.columns for c in vcols)
+        self.table: dict[str, np.ndarray] = {}
+        for _, r in df.iterrows():
+            pts = r[cols].to_numpy(np.float32).reshape(NUM_NODES, 2).copy()
+            if has_vis:
+                vis = r[vcols].to_numpy(np.float32)
+                bad_v = ~np.isfinite(vis) | (vis <= 0.0)
+                pts[bad_v] = np.nan
+            bad_c = ~np.isfinite(pts).all(axis=1) | (pts[:, 0] < 0.0) | (pts[:, 0] > 1.0) | (pts[:, 1] < 0.0) | (pts[:, 1] > 1.0)
+            pts[bad_c] = np.nan
+            self.table[r["id"]] = pts
 
     def get(self, image_id: str):
         return self.table.get(str(image_id))
@@ -472,8 +1080,10 @@ def assess_landmark_quality(
     entropy_norm: np.ndarray | None = None,
     peak_activation: np.ndarray | None = None,
     orientation_meta: dict[str, Any] | None = None,
+    scheme: str = "legacy13",
 ) -> dict[str, Any]:
     """Run anatomical quality checks on 13 predicted coordinates WITHOUT altering or forcing coordinates."""
+    get_landmark_scheme(scheme)
     coords = np.asarray(coords_norm, dtype=np.float32).reshape(NUM_NODES, 2)
     issues: list[dict[str, Any]] = []
 
@@ -529,15 +1139,30 @@ def assess_landmark_quality(
 
     ordering_violations: list[int] = []
     if not non_finite and not orient_needs_corr:
-        # On an upright hand, distal forearm (0, 1) must sit lower (higher y) than MC3 (8) and mid phalanx (12),
-        # and mid phalanx (12) must sit distal (smaller y) to MC3 (8).
-        if coords[0, 1] <= coords[8, 1] or coords[1, 1] <= coords[8, 1] or coords[8, 1] <= coords[12, 1]:
-            ordering_violations.extend([0, 1, 8, 12])
-        # Lateral consistency: radius(0)-ulna(1) side sign should match mc1(6)-mc5(10) side sign when confident
-        ru_dx = coords[0, 0] - coords[1, 0]
-        mc_dx = coords[6, 0] - coords[10, 0]
-        if abs(ru_dx) > 0.04 and abs(mc_dx) > 0.04 and (ru_dx * mc_dx) < 0:
-            ordering_violations.extend([0, 1, 6, 10])
+        if scheme == "rus13":
+            # Upright TW-RUS 13: forearm (0,1) lower than 3rd MC (3) > 3rd prox (6) > 3rd mid (8) > 3rd dist (11)
+            if (
+                coords[0, 1] <= coords[3, 1]
+                or coords[1, 1] <= coords[3, 1]
+                or coords[3, 1] <= coords[6, 1]
+                or coords[6, 1] <= coords[8, 1]
+                or coords[8, 1] <= coords[11, 1]
+            ):
+                ordering_violations.extend([0, 1, 3, 6, 8, 11])
+            ru_dx = coords[0, 0] - coords[1, 0]
+            mc_dx = coords[2, 0] - coords[4, 0]
+            if abs(ru_dx) > 0.04 and abs(mc_dx) > 0.04 and (ru_dx * mc_dx) < 0:
+                ordering_violations.extend([0, 1, 2, 4])
+        else:
+            # On an upright legacy13 hand, distal forearm (0, 1) must sit lower (higher y) than MC3 (8) and mid phalanx (12),
+            # and mid phalanx (12) must sit distal (smaller y) to MC3 (8).
+            if coords[0, 1] <= coords[8, 1] or coords[1, 1] <= coords[8, 1] or coords[8, 1] <= coords[12, 1]:
+                ordering_violations.extend([0, 1, 8, 12])
+            # Lateral consistency: radius(0)-ulna(1) side sign should match mc1(6)-mc5(10) side sign when confident
+            ru_dx = coords[0, 0] - coords[1, 0]
+            mc_dx = coords[6, 0] - coords[10, 0]
+            if abs(ru_dx) > 0.04 and abs(mc_dx) > 0.04 and (ru_dx * mc_dx) < 0:
+                ordering_violations.extend([0, 1, 6, 10])
     if ordering_violations:
         bad_ord = sorted(set(ordering_violations))
         issues.append({
@@ -603,11 +1228,13 @@ def evaluate_landmarks(
     fail_threshold_norm: float = 0.10,
     peak_activation: np.ndarray | None = None,
     entropy_norm: np.ndarray | None = None,
+    scheme: str = "legacy13",
 ) -> dict[str, Any]:
     """Compute anatomical localization metrics strictly against independent expert annotations (CSV).
 
     Never evaluates anatomical accuracy against weak template pseudo-labels.
     """
+    specs = get_landmark_scheme(scheme)["specs"]
     if supervision_source != "csv":
         return {
             "anatomical_accuracy_established": False,
@@ -647,7 +1274,7 @@ def evaluate_landmarks(
     per_landmark = []
     for k in range(NUM_NODES):
         mk = valid[:, k]
-        spec = LANDMARK_SPECS[k]
+        spec = specs[k]
         if mk.sum() == 0:
             per_landmark.append({
                 "index": k,

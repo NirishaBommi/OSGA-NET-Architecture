@@ -30,7 +30,7 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
   const { data: predsResp, refetch: refetchPreds } = useQuery({
     queryKey: ["evalPredictions", split, activeRunId],
     queryFn: () => fetchEvaluationPredictions(split, activeRunId),
-    enabled: mode === "evaluation",
+    enabled: mode === "evaluation" || mode === "uncertainty",
   });
 
   const { data: abData } = useQuery({
@@ -60,15 +60,19 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
 
   const errorHist = useMemo(() => {
     if (!preds.length) return [];
-    const bins: Record<string, number> = {};
-    for (let b = -30; b <= 30; b += 4) bins[`${b}`] = 0;
-    for (const p of preds) {
-      const clamped = Math.max(-30, Math.min(29, Number(p.residual)));
-      const bucket = Math.floor(clamped / 4) * 4;
-      const k = String(bucket);
-      if (k in bins) bins[k] += 1;
+    const order: number[] = [];
+    const counts = new Map<number, number>();
+    for (let b = -28; b <= 28; b += 4) {
+      order.push(b);
+      counts.set(b, 0);
     }
-    return Object.entries(bins).map(([k, count]) => ({ bin: `${k}m`, count }));
+    for (const p of preds) {
+      const val = Number(p.residual);
+      if (Number.isNaN(val)) continue;
+      const bucket = Math.max(-28, Math.min(28, Math.round(val / 4) * 4));
+      counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
+    }
+    return order.map((b) => ({ bin: `${b > 0 ? `+${b}` : b}m`, count: counts.get(b) ?? 0 }));
   }, [preds]);
 
   const handleRunEval = async () => {
@@ -140,16 +144,18 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-5 gap-3">
               {[
                 { lbl: "MAE", val: `${ov.mae.toFixed(2)}m` },
                 { lbl: "RMSE", val: `${ov.rmse.toFixed(2)}m` },
+                { lbl: "R² Score", val: ov.r2 !== null && ov.r2 !== undefined ? ov.r2.toFixed(4) : "—" },
                 { lbl: "Within ±6m", val: `${ov.acc_6mo.toFixed(1)}%` },
                 { lbl: "Within ±12m", val: `${ov.acc_12mo.toFixed(1)}%` },
                 { lbl: "Pearson r", val: ov.pearson_r !== null && ov.pearson_r !== undefined ? ov.pearson_r.toFixed(3) : "—" },
-                { lbl: "Mean Error", val: ov.mean_error !== undefined ? `${ov.mean_error >= 0 ? "+" : ""}${ov.mean_error.toFixed(2)}m` : "—" },
                 { lbl: "Median AE", val: ov.median_ae !== undefined ? `${ov.median_ae.toFixed(2)}m` : "—" },
-                { lbl: "Error SD", val: ov.error_sd !== undefined ? `${ov.error_sd.toFixed(2)}m` : "—" },
+                { lbl: "Min / Max AE", val: ov.min_ae !== undefined && ov.max_ae !== undefined ? `${ov.min_ae.toFixed(2)} / ${ov.max_ae.toFixed(1)}m` : "—" },
+                { lbl: "Mean Signed ± SD", val: ov.mean_error !== undefined ? `${ov.mean_error >= 0 ? "+" : ""}${ov.mean_error.toFixed(2)}m` : "—" },
+                { lbl: "Params · Latency", val: evalData?.total_params ? `${(evalData.total_params / 1e6).toFixed(1)}M · ${evalData.inference_ms_per_image?.toFixed(1) ?? "—"}ms` : (ov.error_sd !== undefined ? `SD ${ov.error_sd.toFixed(2)}m` : "—") },
               ].map((c) => (
                 <div key={c.lbl} className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-[#e9edf5] dark:border-slate-800">
                   <div className="text-[10px] font-bold text-[#8c98ad] uppercase">{c.lbl}</div>
@@ -265,7 +271,7 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
           <table className="w-full text-xs text-left">
             <thead className="text-[10px] uppercase text-[#8c98ad] border-b border-[#e9edf5] dark:border-slate-800">
               <tr>
-                <th className="py-2.5 px-2">Configuration</th><th>Status</th><th>MAE (mo.)</th><th>RMSE (mo.)</th><th>±6m (%)</th><th>±12m (%)</th><th>95% CI</th><th>vs Full</th><th>Time</th>
+                <th className="py-2.5 px-2">Configuration</th><th>Status</th><th>MAE (mo.)</th><th>RMSE (mo.)</th><th>R²</th><th>±6m (%)</th><th>±12m (%)</th><th>Params</th><th>ms/img</th><th>95% CI</th><th>vs Full</th><th>Time</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f1f5f9] dark:divide-slate-800 font-mono">
@@ -275,8 +281,11 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
                   <td><span className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-bold ${r.status === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{r.status === "completed" ? "Evaluated" : "Pending"}</span></td>
                   <td className="font-bold text-[#6378ec]">{r.mae !== null ? r.mae.toFixed(2) : "—"}</td>
                   <td>{r.rmse !== null ? r.rmse.toFixed(2) : "—"}</td>
+                  <td>{r.r2 !== null && r.r2 !== undefined ? r.r2.toFixed(4) : "—"}</td>
                   <td>{r.acc6 !== null ? `${r.acc6.toFixed(1)}%` : "—"}</td>
                   <td>{r.acc12 !== null ? `${r.acc12.toFixed(1)}%` : "—"}</td>
+                  <td>{r.total_params ? `${(r.total_params / 1e6).toFixed(2)}M` : "—"}</td>
+                  <td>{r.inference_ms_per_image != null ? `${r.inference_ms_per_image.toFixed(1)}` : "—"}</td>
                   <td>{r.ci95 ? `[${r.ci95[0].toFixed(2)}, ${r.ci95[1].toFixed(2)}]` : "—"}</td>
                   <td className={r.pct_change_vs_full > 0 ? "text-rose-500 font-bold" : "text-emerald-600 font-bold"}>
                     {r.pct_change_vs_full !== null ? `${r.pct_change_vs_full > 0 ? "+" : ""}${r.pct_change_vs_full}%` : "—"}
@@ -347,7 +356,7 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="text-[10px] uppercase text-[#8c98ad] border-b border-[#e9edf5] dark:border-slate-800">
-              <tr><th className="py-2.5 px-2">Subgroup</th><th>Samples (n)</th><th>MAE</th><th>RMSE</th><th>Acc ±6m</th><th>Acc ±12m</th><th>Mean Signed Err</th></tr>
+              <tr><th className="py-2.5 px-2">Subgroup</th><th>Samples (n)</th><th>MAE</th><th>RMSE</th><th>R²</th><th>Median AE</th><th>Acc ±6m</th><th>Acc ±12m</th><th>Mean Signed Err</th></tr>
             </thead>
             <tbody className="divide-y divide-[#f1f5f9] dark:divide-slate-800 font-mono">
               {items.map((r: any) => (
@@ -356,6 +365,8 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
                   <td>{r.n}</td>
                   <td className="font-bold text-[#6378ec]">{r.mae?.toFixed(2)}m</td>
                   <td>{r.rmse?.toFixed(2)}m</td>
+                  <td>{r.r2 !== null && r.r2 !== undefined ? r.r2.toFixed(4) : "—"}</td>
+                  <td>{r.median_ae !== undefined ? `${r.median_ae.toFixed(2)}m` : "—"}</td>
                   <td>{r.acc_6mo?.toFixed(1)}%</td>
                   <td>{r.acc_12mo?.toFixed(1)}%</td>
                   <td>{r.mean_error !== undefined ? `${r.mean_error >= 0 ? "+" : ""}${r.mean_error.toFixed(2)}m` : "—"}</td>
@@ -473,6 +484,31 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
                     <td>{(l.calibration_error * 100).toFixed(2)}%</td>
                     <td>{l.signed_coverage_gap >= 0 ? "+" : ""}{(l.signed_coverage_gap * 100).toFixed(2)}%</td>
                     <td>{l.mean_interval_width_months} mo</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {preds.some((p: any) => p.std > 0) && (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 overflow-x-auto space-y-2">
+            <h3 className="text-sm font-bold">Highest-Uncertainty Evaluation Examples (Top 8 by SD σ)</h3>
+            <table className="w-full text-xs text-left font-mono">
+              <thead className="text-[10px] uppercase text-[#8c98ad] border-b border-[#e9edf5] dark:border-slate-800">
+                <tr><th className="py-2">Case ID</th><th>Sex</th><th>Actual</th><th>Pred</th><th>|Err|</th><th>SD (σ)</th><th>Var (σ²)</th><th>90% PI</th></tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f5f9] dark:divide-slate-800">
+                {[...preds].sort((a: any, b: any) => b.std - a.std).slice(0, 8).map((r: any) => (
+                  <tr key={r.id}>
+                    <td className="py-1.5 font-bold">{r.id}</td>
+                    <td className="font-sans capitalize">{r.male ? "male" : "female"}</td>
+                    <td>{r.true_age}m</td>
+                    <td className="text-[#6378ec] font-bold">{r.pred_age}m</td>
+                    <td>{r.abs_error}m</td>
+                    <td className="font-bold">{r.std}m</td>
+                    <td>{r.variance} mo²</td>
+                    <td>{r.pi90 ? `[${r.pi90[0]}, ${r.pi90[1]}]` : "—"}</td>
                   </tr>
                 ))}
               </tbody>

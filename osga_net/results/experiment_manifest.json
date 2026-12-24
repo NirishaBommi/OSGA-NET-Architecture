@@ -1,0 +1,70 @@
+{
+  "generated_at_utc": "2026-12-15T15:53:02.508686+00:00",
+  "run_id": "ablation_osga_full",
+  "split": "test",
+  "split_protocol": "development split - not comparable to Table II",
+  "dataset_splits_csv": "data\\splits.csv",
+  "dataset_counts": {
+    "train": 10214,
+    "val": 1262,
+    "test": 1135,
+    "total_labeled": 12611
+  },
+  "git_commit": "ece7a7f",
+  "software": {
+    "python": "3.10.11",
+    "torch": "2.6.0+cu124",
+    "cuda_available": true,
+    "cuda_version": "12.4"
+  },
+  "seed": 42,
+  "hyperparameters": {
+    "model": "osga",
+    "variant": "osga_full",
+    "backbone": "EfficientNetV2-S",
+    "img_size": 384,
+    "batch_size": 8,
+    "accum_steps": 4,
+    "effective_batch_size": 32,
+    "optimizer": "AdamW",
+    "lr_schedule": "cosine",
+    "lr": 0.00015,
+    "backbone_lr_mult": 1.0,
+    "weight_decay": 0.0001,
+    "epochs1": 10,
+    "epochs2": 30,
+    "gat_layers": 2,
+    "gat_heads": 4,
+    "num_bins": 228,
+    "heatmap_loss_weight": 0.3,
+    "sigma": 6.0,
+    "patience": 10,
+    "amp": true,
+    "seed": 42,
+    "landmark_source": "template",
+    "split_protocol": "development split - not comparable to Table II",
+    "heatmap_resolution": "13x48x48"
+  },
+  "checkpoint_path": "runs\\ablation_osga_full\\best.pt",
+  "evaluation_overall": {
+    "n": 1135,
+    "mae": 6.398602651184351,
+    "rmse": 8.77648733444545,
+    "r2": 0.9547442693621057,
+    "acc_6mo": 58.76651982378854,
+    "acc_12mo": 86.07929515418502,
+    "pearson_r": 0.9772894267397368,
+    "mean_error": -0.5477963384552677,
+    "median_ae": 4.856307983398409,
+    "min_ae": 0.006500244140625,
+    "max_ae": 56.636512756347656,
+    "error_sd": 6.007047031939902,
+    "signed_error_sd": 8.759374926514814,
+    "mae_ci95": [
+      6.077176789313161,
+      6.757075062050168
+    ]
+  },
+  "total_params": 28089666,
+  "inference_ms_per_image": 21.261
+}

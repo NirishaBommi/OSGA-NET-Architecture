@@ -1,0 +1,237 @@
+{
+  "overall": {
+    "n": 1135,
+    "mae": 6.557354764896343,
+    "rmse": 8.89559352434189,
+    "r2": 0.9535075984605247,
+    "acc_6mo": 58.32599118942732,
+    "acc_12mo": 83.52422907488986,
+    "pearson_r": 0.9765856025744686,
+    "mean_error": 0.5206894441848284,
+    "median_ae": 4.9243621826171875,
+    "min_ae": 0.0064239501953125,
+    "max_ae": 46.63670349121094,
+    "error_sd": 6.0110467173034525,
+    "signed_error_sd": 8.880341584253832,
+    "mae_ci95": [
+      6.244202990111801,
+      6.905950908996985
+    ]
+  },
+  "stratified": {
+    "female": {
+      "n": 520,
+      "mae": 7.1325716275435225,
+      "rmse": 9.4693240817046,
+      "r2": 0.938126789900294,
+      "acc_6mo": 55.00000000000001,
+      "acc_12mo": 80.38461538461539,
+      "pearson_r": 0.9687856344895089,
+      "mean_error": 0.35405744772690995,
+      "median_ae": 5.524005889892578,
+      "min_ae": 0.0064239501953125,
+      "max_ae": 34.45410919189453,
+      "error_sd": 6.228524748470686,
+      "signed_error_sd": 9.462702673552613
+    },
+    "male": {
+      "n": 615,
+      "mae": 6.070992539568645,
+      "rmse": 8.379896263900228,
+      "r2": 0.9604135810325654,
+      "acc_6mo": 61.138211382113816,
+      "acc_12mo": 86.1788617886179,
+      "pearson_r": 0.9801336018157883,
+      "mean_error": 0.6615815387508733,
+      "median_ae": 4.478515625,
+      "min_ae": 0.015625,
+      "max_ae": 46.63670349121094,
+      "error_sd": 5.776305997627795,
+      "signed_error_sd": 8.353739956529232
+    },
+    "younger_band": {
+      "n": 768,
+      "mae": 7.205355497697989,
+      "rmse": 9.593727394691445,
+      "r2": 0.9239048679505819,
+      "acc_6mo": 53.645833333333336,
+      "acc_12mo": 80.078125,
+      "pearson_r": 0.963270891085785,
+      "mean_error": 1.4876296495397885,
+      "median_ae": 5.546836853027344,
+      "min_ae": 0.0064239501953125,
+      "max_ae": 46.63670349121094,
+      "error_sd": 6.334229035600661,
+      "signed_error_sd": 9.477687658361782
+    },
+    "older_band": {
+      "n": 367,
+      "mae": 5.201320533856384,
+      "rmse": 7.219397712400218,
+      "r2": 0.8370937014880153,
+      "acc_6mo": 68.11989100817438,
+      "acc_12mo": 90.73569482288828,
+      "pearson_r": 0.9244665798873298,
+      "mean_error": -1.502771258029366,
+      "median_ae": 3.8350982666015625,
+      "min_ae": 0.015625,
+      "max_ae": 30.5677490234375,
+      "error_sd": 5.006592457339965,
+      "signed_error_sd": 7.061259227351049
+    },
+    "younger_female": {
+      "n": 350,
+      "mae": 7.666548020499093,
+      "rmse": 10.00453312302202,
+      "r2": 0.8790234623959494,
+      "acc_6mo": 51.714285714285715,
+      "acc_12mo": 77.71428571428571,
+      "pearson_r": 0.9449907557873874,
+      "mean_error": 1.5491757692609514,
+      "median_ae": 5.883256912231445,
+      "min_ae": 0.0064239501953125,
+      "max_ae": 34.45410919189453,
+      "error_sd": 6.427653106618787,
+      "signed_error_sd": 9.883862476055574
+    },
+    "older_female": {
+      "n": 170,
+      "mae": 6.0332084655761715,
+      "rmse": 8.258924655855521,
+      "r2": 0.726369302777411,
+      "acc_6mo": 61.76470588235294,
+      "acc_12mo": 85.88235294117646,
+      "pearson_r": 0.8720346295434902,
+      "mean_error": -2.1064802730784695,
+      "median_ae": 4.269050598144531,
+      "min_ae": 0.0474700927734375,
+      "max_ae": 26.24908447265625,
+      "error_sd": 5.640056035359778,
+      "signed_error_sd": 7.985773433439588
+    },
+    "younger_male": {
+      "n": 418,
+      "mae": 6.819189509706634,
+      "rmse": 9.23570637975192,
+      "r2": 0.937894860463291,
+      "acc_6mo": 55.26315789473685,
+      "acc_12mo": 82.05741626794259,
+      "pearson_r": 0.969451805712742,
+      "mean_error": 1.4360958172373794,
+      "median_ae": 5.183052062988281,
+      "min_ae": 0.0345001220703125,
+      "max_ae": 46.63670349121094,
+      "error_sd": 6.228717906896836,
+      "signed_error_sd": 9.123371149783592
+    },
+    "older_male": {
+      "n": 197,
+      "mae": 4.483447699377379,
+      "rmse": 6.183430832693735,
+      "r2": 0.8460181202055157,
+      "acc_6mo": 73.60406091370558,
+      "acc_12mo": 94.9238578680203,
+      "pearson_r": 0.9274357028735275,
+      "mean_error": -0.9818040876824239,
+      "median_ae": 3.594024658203125,
+      "min_ae": 0.015625,
+      "max_ae": 30.5677490234375,
+      "error_sd": 4.258346344492803,
+      "signed_error_sd": 6.1049879275980246
+    }
+  },
+  "calibration": {
+    "pearson_std_vs_abs_err": 0.1907588536242699,
+    "pearson_var_vs_abs_err": 0.09201701265981013,
+    "reliability": [
+      {
+        "bin": 0,
+        "mean_std": 7.685848065935042,
+        "mean_var": 59.254500854546336,
+        "mean_abs_err": 4.019617652052824,
+        "n": 227
+      },
+      {
+        "bin": 1,
+        "mean_std": 8.6808086260825,
+        "mean_var": 75.39186457994771,
+        "mean_abs_err": 5.839623249574905,
+        "n": 227
+      },
+      {
+        "bin": 2,
+        "mean_std": 9.346025622363658,
+        "mean_var": 87.40185832225389,
+        "mean_abs_err": 6.962074821741045,
+        "n": 227
+      },
+      {
+        "bin": 3,
+        "mean_std": 10.077696245672419,
+        "mean_var": 101.58902859469283,
+        "mean_abs_err": 7.3191984067404325,
+        "n": 227
+      },
+      {
+        "bin": 4,
+        "mean_std": 11.167019327306537,
+        "mean_var": 131.32960940979228,
+        "mean_abs_err": 8.646259694372505,
+        "n": 227
+      }
+    ]
+  },
+  "interval_calibration": {
+    "available": true,
+    "method": "ordinal_pmf_quantiles",
+    "mean_calibration_error": 0.0596,
+    "is_calibrated": false,
+    "levels": [
+      {
+        "expected_coverage": 0.5,
+        "expected_pct": 50.0,
+        "observed_coverage": 0.6317,
+        "observed_pct": 63.17,
+        "calibration_error": 0.1317,
+        "signed_coverage_gap": 0.1317,
+        "mean_interval_width_months": 12.26
+      },
+      {
+        "expected_coverage": 0.8,
+        "expected_pct": 80.0,
+        "observed_coverage": 0.8555,
+        "observed_pct": 85.55,
+        "calibration_error": 0.0555,
+        "signed_coverage_gap": 0.0555,
+        "mean_interval_width_months": 23.52
+      },
+      {
+        "expected_coverage": 0.9,
+        "expected_pct": 90.0,
+        "observed_coverage": 0.9348,
+        "observed_pct": 93.48,
+        "calibration_error": 0.0348,
+        "signed_coverage_gap": 0.0348,
+        "mean_interval_width_months": 30.58
+      },
+      {
+        "expected_coverage": 0.95,
+        "expected_pct": 95.0,
+        "observed_coverage": 0.9665,
+        "observed_pct": 96.65,
+        "calibration_error": 0.0165,
+        "signed_coverage_gap": 0.0165,
+        "mean_interval_width_months": 36.79
+      }
+    ],
+    "note": "Empirical central PMF coverage measured across 50%, 80%, 90%, 95% (mean abs calibration error = 0.060). Intervals show miscalibration (>5% mean gap); uncertainty should not be treated as strictly calibrated without post-hoc validation scaling."
+  },
+  "split": "test",
+  "split_protocol": "development split - not comparable to Table II",
+  "checkpoint": "best.pt",
+  "total_params": 26501762,
+  "trainable_params": 26501762,
+  "eval_duration_sec": 83.048,
+  "inference_ms_per_image": 73.17,
+  "landmark_scheme": "rus13"
+}

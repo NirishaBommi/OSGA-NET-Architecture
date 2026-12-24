@@ -7,7 +7,7 @@ import torch.nn.functional as F
 from torchvision.models import efficientnet_v2_s, EfficientNet_V2_S_Weights
 from torchvision.ops import roi_align
 
-from .landmarks import NUM_NODES, build_adjacency
+from .landmarks import NUM_NODES, build_adjacency, get_landmark_scheme
 
 NUM_BINS = 228                     # 1..228 months
 SOFTARGMAX_BETA = 30.0
@@ -90,17 +90,19 @@ class OSGANet(nn.Module):
     def __init__(self, pretrained=True, use_landmark=True, use_film=True, use_gat=True,
                  ordinal=True, use_chron=False, feat_dim=1280, gat_dim=256, heads=4,
                  num_bins=NUM_BINS, roi_frac=0.17, dropout=0.2, detach_roi_coords=True,
-                 heat_mode: str = "standard"):
+                 heat_mode: str = "standard", landmark_scheme: str = "legacy13"):
         super().__init__()
         if heat_mode not in ("standard", "multiscale"):
             raise ValueError(f"Unsupported heat_mode '{heat_mode}'; expected 'standard' or 'multiscale'")
+        get_landmark_scheme(landmark_scheme)
         self.cfg = dict(pretrained=pretrained, use_landmark=use_landmark, use_film=use_film, use_gat=use_gat,
                         ordinal=ordinal, use_chron=use_chron, detach_roi_coords=detach_roi_coords,
-                        heat_mode=heat_mode)
+                        heat_mode=heat_mode, landmark_scheme=landmark_scheme)
         self.use_landmark, self.use_film, self.use_gat = use_landmark, use_film, use_gat
         self.ordinal, self.use_chron, self.roi_frac = ordinal, use_chron, roi_frac
         self.detach_roi_coords = detach_roi_coords
         self.heat_mode = heat_mode
+        self.landmark_scheme = landmark_scheme
         self.backbone = effnet_features(pretrained)
         D = feat_dim
         if use_landmark:
@@ -127,7 +129,7 @@ class OSGANet(nn.Module):
         if use_gat:
             self.gat1 = GATLayer(D, gat_dim, heads)
             self.gat2 = GATLayer(gd, gat_dim, heads)
-            self.register_buffer("adj", torch.from_numpy(build_adjacency()))
+            self.register_buffer("adj", torch.from_numpy(build_adjacency(landmark_scheme)))
             self.readout = nn.Linear(gd, 1)
         head_in = gd if use_gat else D                              # no_gat pools 13x1280 -> 1280
         self.head = nn.Sequential(nn.Linear(head_in, 512), nn.ReLU(True), nn.Dropout(dropout),

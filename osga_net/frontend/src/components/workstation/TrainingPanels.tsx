@@ -24,6 +24,7 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
   const [modelName, setModelName] = useState("osga");
   const [variant, setVariant] = useState("full");
   const [heatMode, setHeatMode] = useState<"standard" | "multiscale">("multiscale");
+  const [landmarkScheme, setLandmarkScheme] = useState<"rus13" | "legacy13">("rus13");
   const [landmarkSource, setLandmarkSource] = useState<"template" | "csv" | "none">("template");
   const [initCkpt, setInitCkpt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -119,6 +120,7 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
           lr,
           init_ckpt: initCkpt || null,
           heat_mode: heatMode,
+          landmark_scheme: landmarkScheme,
           landmark_source: landmarkSource,
         });
       } else {
@@ -132,6 +134,7 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
           lr,
           init_ckpt: initCkpt || null,
           heat_mode: heatMode,
+          landmark_scheme: landmarkScheme,
           landmark_source: variant === "no_landmark" ? "none" : landmarkSource,
         });
       }
@@ -226,6 +229,13 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
                 <select value={heatMode} onChange={(e) => setHeatMode(e.target.value as any)} className="w-full px-2.5 py-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-white dark:bg-slate-800">
                   <option value="multiscale">Multiscale FPN+Coord</option>
                   <option value="standard">Standard (Legacy)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-[#8c98ad] mb-1">Region Scheme</label>
+                <select value={landmarkScheme} onChange={(e) => setLandmarkScheme(e.target.value as any)} className="w-full px-2.5 py-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-white dark:bg-slate-800">
+                  <option value="rus13">TW-RUS 13 (1–13 Chart)</option>
+                  <option value="legacy13">Legacy 13 (Carpal+MC)</option>
                 </select>
               </div>
               <div>
@@ -412,7 +422,7 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
                 <div className="h-64 overflow-y-auto text-[11px] font-mono border border-[#e9edf5] dark:border-slate-800 rounded-xl p-2 space-y-1">
                   {lmInspect.nodes?.map((n: any) => (
                     <div key={n.node_id} className="flex justify-between py-0.5 border-b border-slate-100 dark:border-slate-800">
-                      <span className="truncate font-sans font-semibold">{n.node_id}: {n.display_name || n.name}</span>
+                      <span className="truncate font-sans font-semibold">{n.display_index ?? n.node_id}: {n.display_name || n.name}</span>
                       <span>({n.x_norm?.toFixed(2) ?? "—"}, {n.y_norm?.toFixed(2) ?? "—"}) | peak {n.raw_peak_activation ?? n.confidence ?? "—"}</span>
                     </div>
                   ))}

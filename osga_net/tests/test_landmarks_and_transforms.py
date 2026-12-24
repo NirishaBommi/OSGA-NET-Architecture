@@ -9,10 +9,12 @@ import torch
 
 from osga.landmarks import (
     NUM_NODES, NODE_NAMES, LANDMARK_SPECS, LANDMARK_COLORS,
+    RUS13_NODE_NAMES, RUS13_SPECS, RUS13_EDGES, RUS13_TEMPLATE,
+    get_landmark_scheme, build_adjacency,
     is_inverted_film, detect_hand_roi, estimate_hand_orientation,
     template_landmarks_with_meta, LandmarkTable, assess_landmark_quality, evaluate_landmarks,
 )
-from osga.dataset import TransformMeta, preprocess_hand_radiograph, prepare_image
+from osga.dataset import TransformMeta, preprocess_hand_radiograph, prepare_image, BoneAgeDataset
 from osga.model import OSGANet
 from osga.losses import total_loss
 from osga.predictor import BoneAgePredictor
@@ -223,7 +225,134 @@ def test_existing_checkpoint_backward_compatibility_and_real_xray():
     predictor = BoneAgePredictor(str(ckpt), device="cpu")
     im = cv2.imread(str(img_p), cv2.IMREAD_GRAYSCALE)
     out = predictor.predict(im, male=bool(row["male"]), return_aux=True)
-    assert out["heat_mode"] == "standard"
+    assert "heat_mode" in out and out["heat_mode"] == "standard"
     assert len(out["landmarks_details"]) == 13
     assert "quality_control" in out and "transform_meta" in out
     assert all("x_orig_px" in d and "y_orig_px" in d and "spatial_std_norm" in d for d in out["landmarks_details"])
+
+
+def test_rus13_scheme_edges_qc_and_multiscale_roundtrip(tmp_path: Path):
+    info = get_landmark_scheme("rus13")
+    assert info["display_index_base"] == 1
+    assert len(info["node_names"]) == NUM_NODES == 13
+    expected_labels = [
+        "Distal radius", "Distal ulna",
+        "First metacarpal distal epiphysis", "Third metacarpal distal epiphysis", "Fifth metacarpal distal epiphysis",
+        "First proximal phalanx epiphysis", "Third proximal phalanx reference point", "Fifth proximal phalanx reference point",
+        "Third middle phalanx reference point", "Fifth middle phalanx reference point",
+        "First distal phalanx reference point", "Third distal phalanx reference point", "Fifth distal phalanx reference point",
+    ]
+    assert [s["display_name"] for s in RUS13_SPECS] == expected_labels
+    assert [s["display_index"] for s in RUS13_SPECS] == list(range(1, 14))
+    assert "distal" in RUS13_SPECS[2]["anatomical_definition"].lower()
+    assert "distal" in RUS13_SPECS[4]["anatomical_definition"].lower()
+    assert len(RUS13_EDGES) == 20
+    adj = build_adjacency("rus13")
+    assert adj.shape == (13, 13) and np.allclose(adj, adj.T) and np.all(np.diag(adj) == 1.0)
+
+    # Geometric TW-RUS 13 localizer places landmarks strictly inside hand mask and corrects pts 3, 5, 6, 11
+    im = _make_synthetic_hand(600, 800, thumb_left=False)
+    lm_rus, meta_rus = template_landmarks_with_meta(im, scheme="rus13")
+    assert lm_rus.shape == (13, 2) and (lm_rus >= 0).all() and (lm_rus <= 1).all()
+    assert meta_rus["landmark_scheme"] == "rus13"
+    assert lm_rus[2, 0] > lm_rus[4, 0], "Right thumb MC1 must lie right of MC5"
+    assert lm_rus[10, 1] < lm_rus[5, 1] < lm_rus[2, 1], "Thumb distal (11) -> prox (6) -> MC1 distal (3) ordering"
+    assert lm_rus[4, 1] > lm_rus[7, 1], "MC5 distal (5) must lie proximal to 5th proximal phalanx (8)"
+    qc_rus = assess_landmark_quality(lm_rus, scheme="rus13")
+    assert qc_rus["status"] == "pass", qc_rus["issues"]
+
+    # Bad proximal-distal ordering (Radius above 3rd distal phalanx) fails QC for rus13
+    bad_rus = RUS13_TEMPLATE.copy()
+    bad_rus[11, 1] = 0.95
+    qc_bad = assess_landmark_quality(bad_rus, scheme="rus13")
+    assert "unexpected_spatial_ordering" in {iss["code"] for iss in qc_bad["issues"]}
+
+    # Multiscale + RUS13 dataset, forward/backward, and checkpoint predictor round-trip
+    img_p = tmp_path / "hand_rus.png"
+    cv2.imwrite(str(img_p), im)
+    df = pd.DataFrame([{"id": "h1", "boneage": 120.0, "male": 1, "path": str(img_p), "split": "train"}])
+    ds = BoneAgeDataset(df, img_size=192, train=False, landmark_source="template", landmark_scheme="rus13")
+    item = ds[0]
+    assert item["heat"].shape == (13, 24, 24)
+    # Every valid channel has its own peak distinct from every other channel (no coordinate copying)
+    centers = item["lm_coords"].numpy()
+    dmat = np.linalg.norm(centers[:, None, :] - centers[None, :, :], axis=-1)
+    np.fill_diagonal(dmat, np.inf)
+    assert dmat.min() > 0.015
+
+    model = OSGANet(pretrained=False, heat_mode="multiscale", landmark_scheme="rus13")
+    out = model(item["img"].unsqueeze(0), torch.tensor([1.0]), return_aux=True)
+    assert out["heat"].shape == (1, 13, 24, 24)
+    assert out["heat_mode"] == "multiscale"
+
+    ckpt_p = tmp_path / "rus13.pt"
+    torch.save({
+        "model": model.state_dict(),
+        "model_name": "osga",
+        "model_kwargs": {**model.cfg, "pretrained": False},
+        "img_size": 192,
+        "epoch": 1,
+        "val_mae": 10.0,
+    }, ckpt_p)
+    predictor = BoneAgePredictor(str(ckpt_p), device="cpu")
+    pred_out = predictor.predict(im, male=True, return_aux=True)
+    assert pred_out["landmark_scheme"] == "rus13"
+    assert pred_out["display_index_base"] == 1
+    assert pred_out["landmarks_details"][0]["display_index"] == 1
+    assert pred_out["landmarks_details"][0]["display_name"] == "Distal radius"
+    assert pred_out["landmarks_details"][2]["display_name"] == "First metacarpal distal epiphysis"
+    assert pred_out["landmarks_details"][12]["display_index"] == 13
+    assert pred_out["landmarks_details"][12]["display_name"] == "Fifth distal phalanx reference point"
+
+
+def test_coco_keypoint_visibility_and_17_to_13_unavailability(tmp_path: Path):
+    import json
+    from scripts.convert_rsna_keypoints import convert_coco_keypoint_json, verify_keypoint_mapping
+
+    # Visibility v=0 or (0,0,v=0) sentinel must become NaN / masked zero heatmap (never corner Gaussian)
+    csv_p = tmp_path / "vis.csv"
+    cols = ["image_id"] + [f"{a}{i}" for i in range(13) for a in ("x", "y")] + [f"v{i}" for i in range(13)]
+    row = ["img_vis"]
+    for i in range(13):
+        if i == 2:
+            row.extend([0.0, 0.0])  # COCO zero sentinel for Pt 3
+        else:
+            row.extend([0.5, 0.5])
+    row.extend([0 if i == 2 else 1 for i in range(13)])
+    pd.DataFrame([row], columns=cols).to_csv(csv_p, index=False)
+    tbl = LandmarkTable(str(csv_p))
+    arr = tbl.get("img_vis")
+    assert np.isnan(arr[2, 0]) and np.isnan(arr[2, 1])
+
+    img_p = tmp_path / "img_vis.png"
+    cv2.imwrite(str(img_p), np.full((192, 192), 120, dtype=np.uint8))
+    ds = BoneAgeDataset(
+        pd.DataFrame([{"id": "img_vis", "boneage": 100.0, "male": 1, "path": str(img_p), "split": "train"}]),
+        img_size=192, train=False, landmark_source="csv", landmark_csv=str(csv_p), landmark_scheme="rus13",
+    )
+    sample = ds[0]
+    assert sample["heat_valid"][2] == 0.0
+    assert sample["heat"][2].abs().max() == 0.0
+    assert sample["heat_valid"][0] == 1.0 and sample["heat"][0].max() > 0.5
+
+    # Unnamed 17-keypoint JSON must refuse blind index mapping
+    mapping_spec = json.loads((ROOT / "data" / "rsna_17_to_rus13_mapping.json").read_text(encoding="utf-8"))
+    refusal = verify_keypoint_mapping(None, mapping_spec)
+    assert refusal["verified"] is False and len(refusal["unavailable_points"]) == 13
+
+    # Named subset JSON maps verified names cleanly and leaves missing points unavailable (NaN, v=0)
+    coco = {
+        "categories": [{"id": 1, "name": "hand", "keypoints": ["distal_radius", "mc1_distal", "pip_index"]}],
+        "images": [{"id": 42, "file_name": "42.png", "width": 1000, "height": 1000}],
+        "annotations": [{"id": 1, "image_id": 42, "keypoints": [600, 850, 2, 0, 0, 0, 400, 300, 2]}],
+    }
+    json_p = tmp_path / "kp.json"
+    out_csv = tmp_path / "mapped.csv"
+    json_p.write_text(json.dumps(coco), encoding="utf-8")
+    summary = convert_coco_keypoint_json(json_p, out_csv)
+    assert summary["verified_mapped_count"] == 2
+    assert summary["unavailable_count"] == 11
+    tbl2 = LandmarkTable(str(out_csv))
+    mapped_arr = tbl2.get("42")
+    assert np.allclose(mapped_arr[0], [0.6, 0.85], atol=1e-4)
+    assert np.isnan(mapped_arr[2, 0]), "v=0 in COCO JSON must remain NaN / unavailable"

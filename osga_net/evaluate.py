@@ -2,7 +2,7 @@
   python evaluate.py --ckpt runs/osga/best.pt --splits data/splits.csv --split test
   python evaluate.py --ensemble runs/a/best.pt runs/b/best.pt --out_dir runs/base_ensemble --splits data/splits.csv --split test
 """
-import argparse, json, os
+import argparse, json, os, time
 import numpy as np, pandas as pd, torch
 from torch.utils.data import DataLoader
 from osga.dataset import BoneAgeDataset
@@ -20,15 +20,28 @@ def detect_split_protocol(splits_df: pd.DataFrame) -> str:
     return "development split - not comparable to Table II"
 
 
-def eval_single_ckpt(ckpt_path: str, df: pd.DataFrame, batch_size: int, workers: int, dev: torch.device):
+def eval_single_ckpt(ckpt_path: str, df: pd.DataFrame, batch_size: int, workers: int, dev: torch.device, return_meta: bool = False):
     ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
     mkw = dict(ck.get("model_kwargs", {}))
     mkw["pretrained"] = False
     model = build_model(ck["model_name"], **mkw).to(dev)
     model.load_state_dict(ck["model"])
+    total_params = int(sum(p.numel() for p in model.parameters()))
+    trainable_params = int(sum(p.numel() for p in model.parameters() if p.requires_grad))
     dl = DataLoader(BoneAgeDataset(df, img_size=ck["img_size"], train=False, landmark_source="none"),
                     batch_size, num_workers=workers)
-    return predict_loader(model, dl, dev, amp=False, return_probs=True)
+    t0 = time.perf_counter()
+    pred, probs = predict_loader(model, dl, dev, amp=False, return_probs=True)
+    eval_sec = float(time.perf_counter() - t0)
+    if not return_meta:
+        return pred, probs
+    return pred, probs, {
+        "total_params": total_params,
+        "trainable_params": trainable_params,
+        "eval_duration_sec": round(eval_sec, 3),
+        "inference_ms_per_image": round((eval_sec * 1000.0) / max(1, len(pred)), 3),
+        "landmark_scheme": getattr(model, "landmark_scheme", "legacy13"),
+    }
 
 
 def main():
@@ -59,12 +72,20 @@ def main():
     if a.ensemble:
         out = os.path.abspath(a.out_dir or "runs/base_ensemble")
         os.makedirs(out, exist_ok=True)
-        member_dfs, member_probs = [], []
+        member_dfs, member_probs, member_metas = [], [], []
         for cp in a.ensemble:
-            mdf, mp = eval_single_ckpt(cp, df, a.batch_size, a.workers, dev)
+            mdf, mp, mm = eval_single_ckpt(cp, df, a.batch_size, a.workers, dev, return_meta=True)
             member_dfs.append(mdf)
+            member_metas.append(mm)
             if mp is not None:
                 member_probs.append(mp)
+        eval_meta = {
+            "total_params": int(sum(m["total_params"] for m in member_metas)),
+            "trainable_params": int(sum(m["trainable_params"] for m in member_metas)),
+            "eval_duration_sec": round(float(sum(m["eval_duration_sec"] for m in member_metas)), 3),
+            "inference_ms_per_image": round(float(sum(m["inference_ms_per_image"] for m in member_metas)), 3),
+            "landmark_scheme": member_metas[0].get("landmark_scheme", "legacy13") if member_metas else "legacy13",
+        }
         pred = member_dfs[0].copy()
         preds_mat = np.stack([d["pred"].to_numpy(float) for d in member_dfs], axis=0)
         pred["pred"] = preds_mat.mean(axis=0)
@@ -83,7 +104,7 @@ def main():
         pred["variance"] = pred["std"] ** 2
     else:
         out = os.path.dirname(os.path.abspath(a.ckpt))
-        pred, probs = eval_single_ckpt(a.ckpt, df, a.batch_size, a.workers, dev)
+        pred, probs, eval_meta = eval_single_ckpt(a.ckpt, df, a.batch_size, a.workers, dev, return_meta=True)
 
     tag = f"fold{a.fold}" if a.fold >= 0 else a.split
     if probs is not None and len(probs) == len(pred):
@@ -101,6 +122,7 @@ def main():
     rep["split"] = a.split
     rep["split_protocol"] = split_protocol
     rep["checkpoint"] = os.path.basename(a.ckpt) if a.ckpt else "ensemble"
+    rep.update(eval_meta)
     if a.ensemble:
         rep["ensemble_members"] = [os.path.relpath(p) for p in a.ensemble]
     metrics.save_json(rep, os.path.join(out, f"metrics_{tag}.json"))

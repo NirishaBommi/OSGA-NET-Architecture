@@ -9,8 +9,8 @@ import torch
 from torch.utils.data import Dataset
 
 from .landmarks import (
-    NUM_NODES, LandmarkTable, template_landmarks, render_heatmaps,
-    detect_hand_roi, estimate_hand_orientation, is_inverted_film,
+    NUM_NODES, LandmarkTable, template_landmarks, template_landmarks_with_meta, render_heatmaps,
+    detect_hand_roi, estimate_hand_orientation, is_inverted_film, get_landmark_scheme,
 )
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
@@ -100,12 +100,13 @@ def preprocess_hand_radiograph(
     normalize_orientation: bool = False,
     trim_border: bool = False,
     crop_margin: float = 0.05,
+    compute_roi_meta: bool = True,
 ) -> tuple[np.ndarray, TransformMeta]:
     """Full hand radiograph preprocessing preserving anatomical proportions and exact coordinate transforms.
 
     Steps:
       1. Preserve original (orig_w, orig_h) pixel frame and detect inverted X-ray films.
-      2. Detect hand/wrist ROI and coarse orientation / thumb side.
+      2. Detect hand/wrist ROI and coarse orientation / thumb side (skipped when compute_roi_meta=False).
       3. Optional background border trimming (preserving generous margin around wrist & fingertips).
       4. Apply CLAHE contrast enhancement.
       5. Optional discrete 90/180 deg orientation normalization (when normalize_orientation=True).
@@ -115,8 +116,12 @@ def preprocess_hand_radiograph(
     inverted = is_inverted_film(gray)
     work = (255 - gray) if inverted else gray.copy()
 
-    roi = detect_hand_roi(work)
-    orient = estimate_hand_orientation(work, roi=roi)
+    if compute_roi_meta or trim_border or normalize_orientation:
+        roi = detect_hand_roi(work)
+        orient = estimate_hand_orientation(work, roi=roi)
+    else:
+        roi = {"bbox": (0.0, 0.0, 1.0, 1.0), "fallback_used": False}
+        orient = {"rotation_k90": 0, "orientation_confidence": 0.0, "thumb_side": "right", "orientation_label": "upright"}
 
     x0, y0, x1, y1 = 0, 0, orig_w, orig_h
     if trim_border and not roi["fallback_used"]:
@@ -194,15 +199,19 @@ class BoneAgeDataset(Dataset):
 
     def __init__(self, df: pd.DataFrame, img_size=384, train=False, landmark_source="template",
                  landmark_csv=None, heat_div=8, sigma=1.5,
-                 normalize_orientation: bool = False, trim_border: bool = False):
+                 normalize_orientation: bool = False, trim_border: bool = False,
+                 landmark_scheme: str = "legacy13"):
+        get_landmark_scheme(landmark_scheme)
         self.df = df.reset_index(drop=True)
         self.img_size, self.train = img_size, train
         self.landmark_source = landmark_source
+        self.landmark_scheme = landmark_scheme
         self.table = LandmarkTable(landmark_csv) if landmark_source == "csv" else None
         self.heat_size = img_size // heat_div
         self.sigma = sigma
         self.normalize_orientation = normalize_orientation
         self.trim_border = trim_border
+        self._lm_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 
     def __len__(self):
         return len(self.df)
@@ -237,18 +246,37 @@ class BoneAgeDataset(Dataset):
             img_size=self.img_size,
             normalize_orientation=self.normalize_orientation,
             trim_border=self.trim_border,
+            compute_roi_meta=(self.normalize_orientation or self.trim_border),
         )
         lm, valid = None, np.zeros(NUM_NODES, np.float32)
         if self.landmark_source == "csv":
             raw = self.table.get(r["id"])
             if raw is not None:
-                valid = (~np.isnan(raw).any(1)).astype(np.float32)
+                valid = (
+                    (~np.isnan(raw).any(axis=1))
+                    & (raw[:, 0] >= 0.0) & (raw[:, 0] <= 1.0)
+                    & (raw[:, 1] >= 0.0) & (raw[:, 1] <= 1.0)
+                ).astype(np.float32)
                 raw_safe = np.nan_to_num(raw, nan=0.5)
                 px_orig = np.stack([raw_safe[:, 0] * meta.orig_w, raw_safe[:, 1] * meta.orig_h], axis=1)
                 lm = meta.to_model_norm(px_orig).astype(np.float32)
         elif self.landmark_source == "template":
-            lm = template_landmarks(sq)
-            valid = np.ones(NUM_NODES, np.float32)
+            cached = self._lm_cache.get(i)
+            if cached is None:
+                sc = float(self.img_size) / max(1.0, float(meta.side))
+                crop_box = (
+                    int(round(meta.pad_x * sc)),
+                    int(round(meta.pad_y * sc)),
+                    int(round((meta.pad_x + meta.rot_w) * sc)),
+                    int(round((meta.pad_y + meta.rot_h) * sc)),
+                )
+                lm_c, lm_meta = template_landmarks_with_meta(
+                    sq, scheme=self.landmark_scheme, crop_pad_box=crop_box,
+                )
+                v_c = np.asarray(lm_meta.get("valid_mask", [True] * NUM_NODES), dtype=np.float32)
+                cached = (lm_c.copy(), v_c.copy())
+                self._lm_cache[i] = cached
+            lm, valid = cached[0].copy(), cached[1].copy()
         if self.train:
             sq, lm = self._augment(sq, lm)
         if lm is None:

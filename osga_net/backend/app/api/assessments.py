@@ -177,7 +177,11 @@ def serialize_prediction_result(res: AssessmentResult, assessment: Assessment) -
     landmarks_payload = [
         LandmarkCoord(
             node_id=lm["node_id"],
+            display_index=lm.get("display_index"),
             name=lm["name"],
+            display_name=lm.get("display_name"),
+            region_group=lm.get("region_group"),
+            color=lm.get("color"),
             x_norm=lm["x_norm"],
             y_norm=lm["y_norm"],
             x_orig_px=lm["x_orig_px"],
@@ -195,6 +199,12 @@ def serialize_prediction_result(res: AssessmentResult, assessment: Assessment) -
         )
         for r in (res.regions_json or [])
     ] if res.regions_json else None
+
+    dist = res.distribution_json or []
+    p90_interval = None
+    if len(dist) >= 2:
+        cdf = np.cumsum(np.asarray(dist, dtype=np.float64))
+        p90_interval = [float(np.searchsorted(cdf, 0.05) + 1), float(np.searchsorted(cdf, 0.95) + 1)]
 
     return PredictionResultSchema(
         result_source=res.result_source,
@@ -232,6 +242,7 @@ def serialize_prediction_result(res: AssessmentResult, assessment: Assessment) -
             "method": res.uncertainty_method,
             "variance": res.uncertainty_variance,
             "standard_deviation": res.uncertainty_std_months,
+            "central_90_mass_interval_months": p90_interval,
             "central_95_mass_interval_months": [res.interval_95_min, res.interval_95_max],
             "needs_review": res.needs_review,
             "calibrated": res.calibrated,

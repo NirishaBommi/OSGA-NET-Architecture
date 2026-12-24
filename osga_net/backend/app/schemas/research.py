@@ -15,6 +15,10 @@ class EvaluationResponse(BaseModel):
     predictions_count: int
     checkpoint_present: bool = False
     is_placeholder: bool = False
+    total_params: int | None = None
+    trainable_params: int | None = None
+    eval_duration_sec: float | None = None
+    inference_ms_per_image: float | None = None
     note: str
 
 
@@ -25,8 +29,11 @@ class AblationRow(BaseModel):
     status: str  # "completed" | "not_run"
     checkpoint_present: bool = False
     duration_sec: float | None = None
+    total_params: int | None = None
+    inference_ms_per_image: float | None = None
     mae: float | None
     rmse: float | None
+    r2: float | None = None
     acc6: float | None
     acc12: float | None
     pearson_r: float | None = None

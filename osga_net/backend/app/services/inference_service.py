@@ -12,10 +12,11 @@ from ..core.config import settings
 from ..db.models import Assessment, AssessmentResult
 from osga.dataset import preprocess_hand_radiograph, to_tensor
 from osga.landmarks import (
-    EDGES, NODE_NAMES, LANDMARK_SPECS, LandmarkTable,
+    get_landmark_scheme, LandmarkTable,
     template_landmarks_with_meta, detect_hand_roi, estimate_hand_orientation,
     assess_landmark_quality,
 )
+from osga.metrics import summarize_film_tensors
 from osga.predictor import BoneAgePredictor
 
 logger = logging.getLogger("inference_service")
@@ -110,6 +111,7 @@ class InferenceService:
         use_gat = True
         ordinal = True
         heat_mode = "standard"
+        landmark_scheme = "legacy13"
         landmark_source = "template"
         if has_ckpt and hasattr(self.predictor, "model"):
             m = self.predictor.model
@@ -119,6 +121,7 @@ class InferenceService:
             use_gat = getattr(m, "use_gat", True)
             ordinal = getattr(m, "ordinal", True)
             heat_mode = getattr(m, "heat_mode", "standard")
+            landmark_scheme = getattr(m, "landmark_scheme", "legacy13")
         threshold = getattr(self.predictor, "threshold", None) if has_ckpt else None
         return {
             "checkpoint_present": Path(settings.CKPT_PATH).is_file(),
@@ -127,6 +130,7 @@ class InferenceService:
             "model_name": "OSGA-Net",
             "img_size": img_size,
             "heat_mode": heat_mode,
+            "landmark_scheme": landmark_scheme,
             "use_chron": use_chron,
             "use_landmark": use_landmark,
             "use_film": use_film,
@@ -167,6 +171,11 @@ class InferenceService:
         distribution = pred_dict.get("distribution", [])
         most_prob = float(np.argmax(distribution) + 1) if distribution else months
 
+        scheme = getattr(predictor.model, "landmark_scheme", getattr(predictor, "landmark_scheme", "legacy13"))
+        scheme_info = get_landmark_scheme(scheme)
+        node_names = scheme_info["node_names"]
+        edges = scheme_info["edges"]
+        disp_base = int(scheme_info["display_index_base"])
         return AssessmentResult(
             assessment_id=assessment.id,
             result_source="real_inference",
@@ -192,8 +201,10 @@ class InferenceService:
             node_weights_json=pred_dict.get("node_weights", {}),
             regions_json=pred_dict.get("regions", []),
             graph_json={
-                "nodes": [{"id": i, "name": n} for i, n in enumerate(NODE_NAMES)],
-                "edges": EDGES,
+                "landmark_scheme": scheme,
+                "display_index_base": disp_base,
+                "nodes": [{"id": i, "display_index": i + disp_base, "name": n} for i, n in enumerate(node_names)],
+                "edges": edges,
                 "attention": pred_dict.get("gat_attention", None),
             },
             film_json=pred_dict.get("film", None),
@@ -231,9 +242,23 @@ class InferenceService:
         if im is None:
             raise ValueError(f"Could not decode image: {image_path}")
 
+        scheme = getattr(predictor.model, "landmark_scheme", getattr(predictor, "landmark_scheme", "legacy13"))
+        scheme_info = get_landmark_scheme(scheme)
+        node_names = scheme_info["node_names"]
+        specs = scheme_info["specs"]
+        edges = scheme_info["edges"]
+        disp_base = int(scheme_info["display_index_base"])
+
         sq, meta = preprocess_hand_radiograph(im, img_size=predictor.size, normalize_orientation=normalize_orientation)
         w, h = meta.orig_w, meta.orig_h
-        pseudo_lm, pseudo_meta = template_landmarks_with_meta(sq)
+        sc_p = float(predictor.size) / max(1.0, float(meta.side))
+        crop_box_p = (
+            int(round(meta.pad_x * sc_p)),
+            int(round(meta.pad_y * sc_p)),
+            int(round((meta.pad_x + meta.rot_w) * sc_p)),
+            int(round((meta.pad_y + meta.rot_h) * sc_p)),
+        )
+        pseudo_lm, pseudo_meta = template_landmarks_with_meta(sq, scheme=scheme, crop_pad_box=crop_box_p)
         pseudo_orig_px = meta.to_original_px(pseudo_lm)
 
         # Scaled display copy of original grayscale radiograph preserving exact aspect ratio
@@ -266,13 +291,15 @@ class InferenceService:
         m_t = torch.tensor([1.0 if male else 0.0], device=predictor.dev)
         c_t = torch.tensor([chron_months or 0.0], device=predictor.dev)
         cm_t = torch.tensor([0.0 if chron_months is None else 1.0], device=predictor.dev)
-        o = predictor.model(x, m_t, c_t, cm_t, return_aux=True)
+        with torch.no_grad():
+            o = predictor.model(x, m_t, c_t, cm_t, return_aux=True)
+            o_cf = predictor.model(x, 1.0 - m_t, c_t, cm_t, return_aux=True) if o.get("film_gamma") is not None else None
 
         months = float(o["pred"][0])
         std = float(o["std"][0])
         coords_arr = o["coords"][0].detach().cpu().numpy() if o.get("coords") is not None else np.zeros((0, 2), dtype=np.float32)
         coords = coords_arr.tolist()
-        orig_px = meta.to_original_px(coords_arr) if len(coords_arr) == len(NODE_NAMES) else None
+        orig_px = meta.to_original_px(coords_arr) if len(coords_arr) == len(node_names) else None
         c_std_np = o["coords_std"][0].detach().cpu().numpy() if o.get("coords_std") is not None else None
         c_ent_np = o["coords_entropy"][0].detach().cpu().numpy() if o.get("coords_entropy") is not None else None
         p_mass_np = o["peak_mass"][0].detach().cpu().numpy() if o.get("peak_mass") is not None else None
@@ -292,7 +319,7 @@ class InferenceService:
             bg = cv2.cvtColor(sq, cv2.COLOR_GRAY2BGR)
             blended = cv2.addWeighted(bg, 0.55, color, 0.45, 0)
             composite_b64 = _encode_png_b64(blended)
-            for k, name in enumerate(NODE_NAMES):
+            for k, name in enumerate(node_names):
                 hm_k = heat_np[k]
                 hmin, hmax = float(hm_k.min()), float(hm_k.max())
                 heat_max_list.append(hmax)
@@ -301,9 +328,10 @@ class InferenceService:
                 col_k = cv2.applyColorMap(np.uint8(255 * np.clip(up_k, 0, 1)), cv2.COLORMAP_INFERNO)
                 bg_k = cv2.cvtColor(cv2.resize(sq, (160, 160)), cv2.COLOR_GRAY2BGR)
                 blend_k = cv2.addWeighted(bg_k, 0.5, col_k, 0.5, 0)
-                spec_k = LANDMARK_SPECS[k]
+                spec_k = specs[k]
                 heatmap_channels.append({
                     "node_id": k,
+                    "display_index": k + disp_base,
                     "name": name,
                     "display_name": spec_k["display_name"],
                     "color": spec_k["color"],
@@ -319,12 +347,25 @@ class InferenceService:
         if o.get("film_gamma") is not None:
             g = o["film_gamma"][0].detach().cpu().numpy()
             b = o["film_beta"][0].detach().cpu().numpy()
-            film_out = {
-                "gamma_summary": {"min": round(float(g.min()), 4), "max": round(float(g.max()), 4), "mean": round(float(g.mean()), 4)},
-                "beta_summary": {"min": round(float(b.min()), 4), "max": round(float(b.max()), 4), "mean": round(float(b.mean()), 4)},
-                "pre_film_norm": o["pre_film_norm"][0].detach().cpu().numpy().round(3).tolist() if o.get("pre_film_norm") is not None else None,
-                "post_film_norm": o["post_film_norm"][0].detach().cpu().numpy().round(3).tolist() if o.get("post_film_norm") is not None else None,
-            }
+            pre_n = o["pre_film_norm"][0].detach().cpu().numpy() if o.get("pre_film_norm") is not None else None
+            post_n = o["post_film_norm"][0].detach().cpu().numpy() if o.get("post_film_norm") is not None else None
+            film_out = summarize_film_tensors(g, b, pre_n=pre_n, post_n=post_n)
+            if o_cf is not None and o_cf.get("film_gamma") is not None:
+                o_male, o_fem = (o, o_cf) if male else (o_cf, o)
+                gm = o_male["film_gamma"][0].detach().cpu().numpy()
+                bm = o_male["film_beta"][0].detach().cpu().numpy()
+                gf = o_fem["film_gamma"][0].detach().cpu().numpy()
+                bf = o_fem["film_beta"][0].detach().cpu().numpy()
+                film_out["sex_comparison"] = {
+                    "male_gamma_node_mean": [round(float(v), 5) for v in gm.mean(axis=-1)],
+                    "female_gamma_node_mean": [round(float(v), 5) for v in gf.mean(axis=-1)],
+                    "male_beta_node_mean": [round(float(v), 5) for v in bm.mean(axis=-1)],
+                    "female_beta_node_mean": [round(float(v), 5) for v in bf.mean(axis=-1)],
+                    "male_post_film_norm": o_male["post_film_norm"][0].detach().cpu().numpy().round(3).tolist() if o_male.get("post_film_norm") is not None else None,
+                    "female_post_film_norm": o_fem["post_film_norm"][0].detach().cpu().numpy().round(3).tolist() if o_fem.get("post_film_norm") is not None else None,
+                    "male_pred_months": round(float(o_male["pred"][0]), 2),
+                    "female_pred_months": round(float(o_fem["pred"][0]), 2),
+                }
 
         roi = detect_hand_roi(im)
         orient = estimate_hand_orientation(im, roi=roi)
@@ -337,15 +378,16 @@ class InferenceService:
                 entropy_norm=c_ent_np,
                 peak_activation=np.asarray(heat_max_list, dtype=np.float32) if heat_max_list else None,
                 orientation_meta=orient,
+                scheme=scheme,
             )
-            if len(coords_arr) == len(NODE_NAMES)
+            if len(coords_arr) == len(node_names)
             else {"status": "disabled", "needs_review": False, "issues": [], "checks": {}, "orientation": orient}
         )
         gt_avail = bool(gt_norm is not None and np.isfinite(gt_norm).any())
 
         nodes_out = []
-        for i in range(len(NODE_NAMES)):
-            spec = LANDMARK_SPECS[i]
+        for i in range(len(node_names)):
+            spec = specs[i]
             xn = round(float(coords[i][0]), 4) if i < len(coords) else None
             yn = round(float(coords[i][1]), 4) if i < len(coords) else None
             ox = round(float(orig_px[i, 0]), 1) if orig_px is not None else None
@@ -365,7 +407,8 @@ class InferenceService:
 
             nodes_out.append({
                 "node_id": i,
-                "name": NODE_NAMES[i],
+                "display_index": i + disp_base,
+                "name": node_names[i],
                 "display_name": spec["display_name"],
                 "region_group": spec["region_group"],
                 "color": spec["color"],
@@ -397,6 +440,8 @@ class InferenceService:
             "img_size": predictor.size,
             "orig_size": [int(w), int(h)],
             "heat_mode": getattr(predictor.model, "heat_mode", "standard"),
+            "landmark_scheme": scheme,
+            "display_index_base": disp_base,
             "sex": "male" if male else "female",
             "reference_bone_age_months": reference_boneage,
             "predicted_bone_age_months": round(months, 2),
@@ -414,7 +459,7 @@ class InferenceService:
             "quality_control": qc,
             "heatmap_shape": list(heat_np.shape) if heat_np is not None else None,
             "nodes": nodes_out,
-            "edges": EDGES,
+            "edges": edges,
             "heatmap_channels": heatmap_channels,
             "gat_attention": gat_attn,
             "film": film_out,

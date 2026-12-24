@@ -1,0 +1,113 @@
+{
+  "status": "no_source_json_supplied",
+  "source_json_inspection": {
+    "source_json_found_on_disk": false,
+    "inspected_directories": [
+      "osga_net/data",
+      "osga_net/data/raw",
+      "osga_net/data/raw/boneage-training-dataset",
+      "osga_net/data/raw/boneage-test-dataset"
+    ],
+    "files_found": [
+      "boneage-training-dataset.csv",
+      "boneage-test-dataset.csv",
+      "splits.csv",
+      "landmark_annotations_template.csv",
+      "landmark_annotations_rus13_template.csv"
+    ],
+    "conclusion": "No original RSNA 17-keypoint anatomical annotation JSON files exist on disk. Do not invent or extrapolate 17-to-13 index correspondences without an inspected source JSON containing named keypoint definitions."
+  },
+  "unavailable_points": [
+    {
+      "point": 1,
+      "node_index": 0,
+      "internal_name": "radius_distal",
+      "anatomical_landmark": "Distal radius",
+      "status": "unavailable"
+    },
+    {
+      "point": 2,
+      "node_index": 1,
+      "internal_name": "ulna_distal",
+      "anatomical_landmark": "Distal ulna",
+      "status": "unavailable"
+    },
+    {
+      "point": 3,
+      "node_index": 2,
+      "internal_name": "mc1",
+      "anatomical_landmark": "First metacarpal distal epiphysis",
+      "status": "unavailable"
+    },
+    {
+      "point": 4,
+      "node_index": 3,
+      "internal_name": "mc3",
+      "anatomical_landmark": "Third metacarpal distal epiphysis",
+      "status": "unavailable"
+    },
+    {
+      "point": 5,
+      "node_index": 4,
+      "internal_name": "mc5",
+      "anatomical_landmark": "Fifth metacarpal distal epiphysis",
+      "status": "unavailable"
+    },
+    {
+      "point": 6,
+      "node_index": 5,
+      "internal_name": "prox_phalanx_1",
+      "anatomical_landmark": "First proximal phalanx epiphysis",
+      "status": "unavailable"
+    },
+    {
+      "point": 7,
+      "node_index": 6,
+      "internal_name": "prox_phalanx_3",
+      "anatomical_landmark": "Third proximal phalanx reference point",
+      "status": "unavailable"
+    },
+    {
+      "point": 8,
+      "node_index": 7,
+      "internal_name": "prox_phalanx_5",
+      "anatomical_landmark": "Fifth proximal phalanx reference point",
+      "status": "unavailable"
+    },
+    {
+      "point": 9,
+      "node_index": 8,
+      "internal_name": "mid_phalanx_3",
+      "anatomical_landmark": "Third middle phalanx reference point",
+      "status": "unavailable"
+    },
+    {
+      "point": 10,
+      "node_index": 9,
+      "internal_name": "mid_phalanx_5",
+      "anatomical_landmark": "Fifth middle phalanx reference point",
+      "status": "unavailable"
+    },
+    {
+      "point": 11,
+      "node_index": 10,
+      "internal_name": "dist_phalanx_1",
+      "anatomical_landmark": "First distal phalanx reference point",
+      "status": "unavailable"
+    },
+    {
+      "point": 12,
+      "node_index": 11,
+      "internal_name": "dist_phalanx_3",
+      "anatomical_landmark": "Third distal phalanx reference point",
+      "status": "unavailable"
+    },
+    {
+      "point": 13,
+      "node_index": 12,
+      "internal_name": "dist_phalanx_5",
+      "anatomical_landmark": "Fifth distal phalanx reference point",
+      "status": "unavailable"
+    }
+  ]
+}

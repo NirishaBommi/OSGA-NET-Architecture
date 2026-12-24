@@ -16,6 +16,8 @@ export interface ModelStatus {
   checkpoint_path: string | null;
   model_name: string;
   img_size: number;
+  heat_mode?: string;
+  landmark_scheme?: string;
   use_chron: boolean;
   use_landmark: boolean;
   use_film: boolean;
@@ -41,8 +43,11 @@ export interface ModelArchitecture {
   backbone: string;
   num_nodes: number;
   num_edges: number;
+  landmark_scheme?: string;
+  display_index_base?: number;
   nodes: Array<{
     id: number;
+    display_index?: number;
     name: string;
     display_name: string;
     region_type: string;
@@ -80,7 +85,11 @@ export interface Assessment {
 
 export interface LandmarkCoord {
   node_id: number;
+  display_index?: number | null;
   name: string;
+  display_name?: string | null;
+  region_group?: string | null;
+  color?: string | null;
   x_norm: number;
   y_norm: number;
   x_orig_px: number;
@@ -129,6 +138,7 @@ export interface PredictionResult {
     method: string;
     variance: number;
     standard_deviation: number;
+    central_90_mass_interval_months?: [number, number] | null;
     central_95_mass_interval_months: [number, number];
     needs_review: boolean | null;
     calibrated: boolean;
@@ -138,7 +148,9 @@ export interface PredictionResult {
   readout_weights: Record<string, number>;
   regions: RegionBox[] | null;
   graph: {
-    nodes: Array<{ id: number; name: string }>;
+    landmark_scheme?: string;
+    display_index_base?: number;
+    nodes: Array<{ id: number; display_index?: number; name: string }>;
     edges: Array<[number, number]>;
     attention?: number[][][][] | null;
   };
@@ -161,15 +173,18 @@ export interface EvaluationResponse {
     n: number;
     mae: number;
     rmse: number;
+    r2?: number | null;
     acc_6mo: number;
     acc_12mo: number;
     pearson_r?: number | null;
     mean_error?: number;
     median_ae?: number;
+    min_ae?: number;
+    max_ae?: number;
     error_sd?: number;
     mae_ci95?: [number, number];
   } | null;
-  stratified: Record<string, { n: number; mae: number; rmse: number; acc_6mo: number; acc_12mo: number; mean_error?: number }> | null;
+  stratified: Record<string, { n: number; mae: number; rmse: number; r2?: number | null; acc_6mo: number; acc_12mo: number; mean_error?: number; median_ae?: number }> | null;
   calibration: {
     pearson_std_vs_abs_err: number | null;
     pearson_var_vs_abs_err?: number | null;
@@ -179,6 +194,10 @@ export interface EvaluationResponse {
   predictions_count: number;
   checkpoint_present?: boolean;
   is_placeholder?: boolean;
+  total_params?: number | null;
+  trainable_params?: number | null;
+  eval_duration_sec?: number | null;
+  inference_ms_per_image?: number | null;
   note: string;
 }
 
@@ -186,8 +205,11 @@ export interface AblationRow {
   label: string;
   key: string;
   status: "completed" | "not_run";
+  total_params?: number | null;
+  inference_ms_per_image?: number | null;
   mae: number | null;
   rmse: number | null;
+  r2?: number | null;
   acc6: number | null;
   acc12: number | null;
   n: number | null;

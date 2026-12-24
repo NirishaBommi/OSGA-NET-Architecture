@@ -107,6 +107,9 @@ def test_architecture_and_xai_endpoints(client: TestClient):
     assert len(ga["gat_attention"][0]) == 4  # 4 heads in layer 1
     assert len(ga["gat_attention"][0][0]) == 13  # 13x13 adjacency
     assert ga["film"] is not None
+    assert len(ga["film"]["gamma_node_mean"]) == 13
+    assert len(ga["film"]["beta_node_mean"]) == 13
+    assert "sex_comparison" in ga["film"]
 
 
 def test_predict_sample_and_missing_checkpoint_503(client: TestClient):
@@ -120,6 +123,7 @@ def test_predict_sample_and_missing_checkpoint_503(client: TestClient):
     assert res["result_source"] == "real_inference"
     assert res["prediction"]["bone_age_months"] > 0
     assert len(res["prediction"]["probability_distribution"]) == 228
+    assert len(res["uncertainty"]["central_90_mass_interval_months"]) == 2
     assert len(res["landmarks"]) == 13
 
     r_hist = client.get("/api/predict/history?limit=5")
@@ -139,6 +143,9 @@ def test_evaluation_subgroup_uncertainty_baselines_bootstrap(client: TestClient)
     ev = r_eval.json()
     assert ev["available"] is True
     assert ev["overall"]["n"] == 1135
+    assert 0.9 < ev["overall"]["r2"] < 1.0
+    assert ev["overall"]["min_ae"] >= 0.0 and ev["overall"]["max_ae"] > ev["overall"]["mae"]
+    assert ev["total_params"] > 20_000_000 and ev["inference_ms_per_image"] > 0
     assert "development split" in ev["split_protocol"]
 
     r_preds = client.get("/api/evaluation/predictions?split=test&run=ablation_osga_full&limit=10")
@@ -160,6 +167,7 @@ def test_evaluation_subgroup_uncertainty_baselines_bootstrap(client: TestClient)
     r_ab = client.get("/api/ablation/results?split=test")
     assert r_ab.status_code == 200
     assert len(r_ab.json()["ablations"]) >= 5
+    assert 0.9 < r_ab.json()["ablations"][0]["r2"] < 1.0
 
     r_base = client.get("/api/baselines/comparison?split=test")
     assert r_base.status_code == 200
@@ -188,6 +196,7 @@ def test_training_stage1_stage2_logs_checkpoints_and_ws(client: TestClient, monk
     r1 = client.post("/api/training/stage1/start", json={"run_id": "t_s1", "epochs1": 2})
     assert r1.status_code == 200
     assert r1.json()["epochs1"] == 2 and r1.json()["epochs2"] == 0
+    assert calls[0]["heat_mode"] == "multiscale" and calls[0]["landmark_scheme"] == "rus13"
 
     r2 = client.post("/api/training/stage2/start", json={"run_id": "t_s2", "epochs2": 3})
     assert r2.status_code == 200

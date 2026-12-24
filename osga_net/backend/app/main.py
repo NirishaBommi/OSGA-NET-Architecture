@@ -1,6 +1,6 @@
 from __future__ import annotations
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, WebSocket, status
+from fastapi import FastAPI, Query, Request, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -69,9 +69,9 @@ app.include_router(system.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/api/architecture", tags=["Model"])
-def get_architecture_alias():
+def get_architecture_alias(run: str | None = Query(None)):
     from .api.model import get_model_architecture
-    return get_model_architecture()
+    return get_model_architecture(run=run)
 
 
 @app.websocket("/ws/training")

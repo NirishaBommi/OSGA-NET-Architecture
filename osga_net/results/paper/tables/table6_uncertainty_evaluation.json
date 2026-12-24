@@ -6,7 +6,7 @@
     "observed_pct": 66.61,
     "calibration_error": 0.1661,
     "signed_coverage_gap": 0.1661,
-    "mean_interval_width_months": 12.83
+    "mean_interval_width_months": 12.84
   },
   {
     "expected_coverage": 0.8,

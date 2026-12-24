@@ -4,8 +4,11 @@
     "Status": "Evaluated",
     "MAE": 9.075,
     "RMSE": 11.544,
+    "R2": 0.9217,
     "Acc \u22646m (%)": 40.53,
     "Acc \u226412m (%)": 71.63,
+    "Params (M)": 11.18,
+    "Inference (ms/img)": 6.49,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -13,8 +16,11 @@
     "Status": "Evaluated",
     "MAE": 8.43,
     "RMSE": 11.247,
+    "R2": 0.9257,
     "Acc \u22646m (%)": 46.43,
     "Acc \u226412m (%)": 75.42,
+    "Params (M)": 23.51,
+    "Inference (ms/img)": 25.12,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -22,8 +28,11 @@
     "Status": "Evaluated",
     "MAE": 6.567,
     "RMSE": 8.866,
+    "R2": 0.9538,
     "Acc \u22646m (%)": 56.92,
     "Acc \u226412m (%)": 86.43,
+    "Params (M)": 20.85,
+    "Inference (ms/img)": 21.23,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -31,8 +40,11 @@
     "Status": "Evaluated",
     "MAE": 6.519,
     "RMSE": 8.799,
+    "R2": 0.9545,
     "Acc \u22646m (%)": 58.85,
     "Acc \u226412m (%)": 85.81,
+    "Params (M)": 22.28,
+    "Inference (ms/img)": 22.62,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -40,8 +52,11 @@
     "Status": "Evaluated",
     "MAE": 6.491,
     "RMSE": 8.766,
+    "R2": 0.9548,
     "Acc \u22646m (%)": 58.41,
     "Acc \u226412m (%)": 86.08,
+    "Params (M)": 25.9,
+    "Inference (ms/img)": 22.5,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -49,8 +64,11 @@
     "Status": "Evaluated",
     "MAE": 6.316,
     "RMSE": 8.652,
+    "R2": 0.956,
     "Acc \u22646m (%)": 59.3,
     "Acc \u226412m (%)": 86.43,
+    "Params (M)": 23.7,
+    "Inference (ms/img)": 18.93,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -58,8 +76,11 @@
     "Status": "Evaluated",
     "MAE": 6.059,
     "RMSE": 8.397,
+    "R2": 0.9586,
     "Acc \u22646m (%)": 61.23,
     "Acc \u226412m (%)": 88.19,
+    "Params (M)": 84.27,
+    "Inference (ms/img)": 74.12,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -67,8 +88,11 @@
     "Status": "Evaluated",
     "MAE": 6.399,
     "RMSE": 8.776,
+    "R2": 0.9547,
     "Acc \u22646m (%)": 58.77,
     "Acc \u226412m (%)": 86.08,
+    "Params (M)": 28.09,
+    "Inference (ms/img)": 21.26,
     "Protocol": "development split - not comparable to Table II"
   }
 ]

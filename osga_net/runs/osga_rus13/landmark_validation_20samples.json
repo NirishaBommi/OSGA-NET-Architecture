@@ -1,0 +1,434 @@
+{
+  "checkpoint": "runs\\osga_rus13\\best.pt",
+  "heat_mode": "multiscale",
+  "landmark_scheme": "rus13",
+  "split": "test",
+  "images_inspected": 20,
+  "quality_control_summary": {
+    "pass": 20,
+    "review_required": 0,
+    "fail": 0
+  },
+  "quality_control_issue_counts": {},
+  "duplicate_landmark_cases": 0,
+  "wrist_palm_finger_coverage_ok": 20,
+  "max_transform_roundtrip_err_px": 0.0,
+  "unavailable_gt_annotations": [
+    {
+      "point": 1,
+      "node_index": 0,
+      "internal_name": "radius_distal",
+      "anatomical_landmark": "Distal radius",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 2,
+      "node_index": 1,
+      "internal_name": "ulna_distal",
+      "anatomical_landmark": "Distal ulna",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 3,
+      "node_index": 2,
+      "internal_name": "mc1",
+      "anatomical_landmark": "First metacarpal distal epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 4,
+      "node_index": 3,
+      "internal_name": "mc3",
+      "anatomical_landmark": "Third metacarpal distal epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 5,
+      "node_index": 4,
+      "internal_name": "mc5",
+      "anatomical_landmark": "Fifth metacarpal distal epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 6,
+      "node_index": 5,
+      "internal_name": "prox_phalanx_1",
+      "anatomical_landmark": "First proximal phalanx epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 7,
+      "node_index": 6,
+      "internal_name": "prox_phalanx_3",
+      "anatomical_landmark": "Third proximal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 8,
+      "node_index": 7,
+      "internal_name": "prox_phalanx_5",
+      "anatomical_landmark": "Fifth proximal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 9,
+      "node_index": 8,
+      "internal_name": "mid_phalanx_3",
+      "anatomical_landmark": "Third middle phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 10,
+      "node_index": 9,
+      "internal_name": "mid_phalanx_5",
+      "anatomical_landmark": "Fifth middle phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 11,
+      "node_index": 10,
+      "internal_name": "dist_phalanx_1",
+      "anatomical_landmark": "First distal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 12,
+      "node_index": 11,
+      "internal_name": "dist_phalanx_3",
+      "anatomical_landmark": "Third distal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 13,
+      "node_index": 12,
+      "internal_name": "dist_phalanx_5",
+      "anatomical_landmark": "Fifth distal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    }
+  ],
+  "anatomical_accuracy_established": false,
+  "supervision_source": "template",
+  "message": "Anatomical localization accuracy cannot be established: no independent expert-annotated ground-truth landmark CSV was supplied (template pseudo-landmarks are weak priors only).",
+  "sample_details": [
+    {
+      "image_id": "14686",
+      "orig_size": [
+        1440,
+        1561
+      ],
+      "boneage_months": 69.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0271,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "7155",
+      "orig_size": [
+        609,
+        890
+      ],
+      "boneage_months": 9.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0347,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "10588",
+      "orig_size": [
+        954,
+        1183
+      ],
+      "boneage_months": 54.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0362,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "8050",
+      "orig_size": [
+        1090,
+        1510
+      ],
+      "boneage_months": 72.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0317,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "11163",
+      "orig_size": [
+        1189,
+        1673
+      ],
+      "boneage_months": 84.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0441,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "14246",
+      "orig_size": [
+        1265,
+        1427
+      ],
+      "boneage_months": 94.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0341,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "15193",
+      "orig_size": [
+        1314,
+        1538
+      ],
+      "boneage_months": 106.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0265,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "14073",
+      "orig_size": [
+        1059,
+        1365
+      ],
+      "boneage_months": 108.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0411,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "11169",
+      "orig_size": [
+        1133,
+        1444
+      ],
+      "boneage_months": 120.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0383,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "12079",
+      "orig_size": [
+        1290,
+        1843
+      ],
+      "boneage_months": 132.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0361,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "2917",
+      "orig_size": [
+        890,
+        1199
+      ],
+      "boneage_months": 132.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0301,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "10156",
+      "orig_size": [
+        1468,
+        2028
+      ],
+      "boneage_months": 138.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0259,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "12521",
+      "orig_size": [
+        1821,
+        1870
+      ],
+      "boneage_months": 144.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0324,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "14634",
+      "orig_size": [
+        1243,
+        1809
+      ],
+      "boneage_months": 150.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.041,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "3367",
+      "orig_size": [
+        986,
+        1370
+      ],
+      "boneage_months": 156.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0414,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "13135",
+      "orig_size": [
+        1163,
+        1609
+      ],
+      "boneage_months": 162.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0378,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "8471",
+      "orig_size": [
+        1333,
+        1781
+      ],
+      "boneage_months": 168.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0291,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "14783",
+      "orig_size": [
+        1722,
+        1886
+      ],
+      "boneage_months": 168.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0423,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "5876",
+      "orig_size": [
+        1202,
+        1705
+      ],
+      "boneage_months": 180.0,
+      "male": false,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.0422,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    },
+    {
+      "image_id": "11225",
+      "orig_size": [
+        1276,
+        1910
+      ],
+      "boneage_months": 228.0,
+      "male": true,
+      "qc_status": "pass",
+      "qc_issues": [],
+      "min_pairwise_dist_norm": 0.035,
+      "duplicate_detected": false,
+      "wrist_palm_finger_coverage_ok": true,
+      "transform_roundtrip_err_px": 0.0,
+      "pseudo_method": "anatomical_bone_ray_tracer"
+    }
+  ]
+}

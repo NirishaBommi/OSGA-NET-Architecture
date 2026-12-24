@@ -1,0 +1,118 @@
+{
+  "checkpoint": "runs\\osga_rus13\\best.pt",
+  "heat_mode": "multiscale",
+  "landmark_scheme": "rus13",
+  "split": "test",
+  "images_inspected": 1135,
+  "quality_control_summary": {
+    "pass": 1097,
+    "review_required": 31,
+    "fail": 7
+  },
+  "quality_control_issue_counts": {
+    "high_localization_uncertainty": 31,
+    "unexpected_spatial_ordering": 6,
+    "atypical_orientation": 6,
+    "collapsed_or_duplicate_landmarks": 7,
+    "diffuse_or_low_activation_heatmap": 7
+  },
+  "duplicate_landmark_cases": 7,
+  "wrist_palm_finger_coverage_ok": 1134,
+  "max_transform_roundtrip_err_px": 0.0,
+  "unavailable_gt_annotations": [
+    {
+      "point": 1,
+      "node_index": 0,
+      "internal_name": "radius_distal",
+      "anatomical_landmark": "Distal radius",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 2,
+      "node_index": 1,
+      "internal_name": "ulna_distal",
+      "anatomical_landmark": "Distal ulna",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 3,
+      "node_index": 2,
+      "internal_name": "mc1",
+      "anatomical_landmark": "First metacarpal distal epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 4,
+      "node_index": 3,
+      "internal_name": "mc3",
+      "anatomical_landmark": "Third metacarpal distal epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 5,
+      "node_index": 4,
+      "internal_name": "mc5",
+      "anatomical_landmark": "Fifth metacarpal distal epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 6,
+      "node_index": 5,
+      "internal_name": "prox_phalanx_1",
+      "anatomical_landmark": "First proximal phalanx epiphysis",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 7,
+      "node_index": 6,
+      "internal_name": "prox_phalanx_3",
+      "anatomical_landmark": "Third proximal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 8,
+      "node_index": 7,
+      "internal_name": "prox_phalanx_5",
+      "anatomical_landmark": "Fifth proximal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 9,
+      "node_index": 8,
+      "internal_name": "mid_phalanx_3",
+      "anatomical_landmark": "Third middle phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 10,
+      "node_index": 9,
+      "internal_name": "mid_phalanx_5",
+      "anatomical_landmark": "Fifth middle phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 11,
+      "node_index": 10,
+      "internal_name": "dist_phalanx_1",
+      "anatomical_landmark": "First distal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 12,
+      "node_index": 11,
+      "internal_name": "dist_phalanx_3",
+      "anatomical_landmark": "Third distal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    },
+    {
+      "point": 13,
+      "node_index": 12,
+      "internal_name": "dist_phalanx_5",
+      "anatomical_landmark": "Fifth distal phalanx reference point",
+      "reason": "no_expert_json_or_csv_supplied"
+    }
+  ],
+  "anatomical_accuracy_established": false,
+  "supervision_source": "template",
+  "message": "Anatomical localization accuracy cannot be established: no independent expert-annotated ground-truth landmark CSV was supplied (template pseudo-landmarks are weak priors only)."
+}

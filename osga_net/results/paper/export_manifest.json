@@ -8,12 +8,24 @@
     "results/stage1/training_history",
     "results/stage2/training_history",
     "results/stage2/predictions.csv (1135 rows)",
+    "results/evaluation/test_predictions.csv",
+    "results/evaluation/prediction_variance.csv",
     "results/evaluation/test_metrics.json",
+    "results/evaluation/prediction_metrics.json",
+    "results/evaluation/evaluation_report.json",
     "results/evaluation/subgroup_metrics.csv",
     "results/evaluation/uncertainty_metrics.json",
     "results/paper/tables/osga_net_ieee_tables.xlsx",
     "results/visualizations (landmarks, heatmaps, GAT, FiLM, ordinal PMF)",
-    "results\\paper\\reports\\osga_net_report.pdf"
+    "results/stage1/landmark_coordinates.csv",
+    "results/visualizations/film_visualizations/gamma_values.csv",
+    "results/visualizations/graph_attention/attention_weights.csv",
+    "results\\paper\\reports\\osga_net_report.pdf",
+    "reports/paper_results_summary.pdf",
+    "reports/paper_tables.xlsx",
+    "reports/paper_results_summary.md",
+    "reports/PAPER_UPDATE_GUIDE.md",
+    "results/experiment_manifest.json"
   ],
   "pending": [
     "checkpoints/stage1_best.pth (not present separately in ablation_osga_full; train with --stage 1 / train.py)"

@@ -10,6 +10,7 @@ class ModelStatusResponse(BaseModel):
     model_name: str
     img_size: int
     heat_mode: str = "standard"
+    landmark_scheme: str = "legacy13"
     use_chron: bool
     use_landmark: bool
     use_film: bool
@@ -35,6 +36,8 @@ class ModelArchitectureResponse(BaseModel):
     backbone: str
     num_nodes: int
     num_edges: int
+    landmark_scheme: str = "legacy13"
+    display_index_base: int = 0
     nodes: list[dict]
     edges: list[GraphEdge]
     num_bins: int

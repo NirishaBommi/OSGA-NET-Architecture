@@ -2,7 +2,7 @@ from __future__ import annotations
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from osga.landmarks import NUM_NODES, NODE_NAMES, EDGES, LANDMARK_SPECS
+from osga.landmarks import NUM_NODES, get_landmark_scheme
 from osga.validation import DatasetValidator
 from ..core.config import settings
 from ..core.deps import get_db
@@ -19,9 +19,27 @@ def get_model_status():
 
 
 @router.get("/model/architecture", response_model=ModelArchitectureResponse)
-def get_model_architecture():
+def get_model_architecture(run: str | None = Query(None)):
     status = inference_service.get_status()
     S = status["img_size"]
+    scheme = status.get("landmark_scheme", "legacy13")
+    if run:
+        pred = inference_service.get_predictor(run_id=run)
+        if pred is not None and hasattr(pred, "model"):
+            scheme = getattr(pred.model, "landmark_scheme", "legacy13")
+        else:
+            import json
+            args_f = Path(settings.RUNS_DIR) / run / "args.json"
+            if args_f.is_file():
+                try:
+                    scheme = json.loads(args_f.read_text()).get("landmark_scheme") or "legacy13"
+                except Exception:
+                    pass
+    scheme_info = get_landmark_scheme(scheme)
+    node_names = scheme_info["node_names"]
+    specs = scheme_info["specs"]
+    edges = scheme_info["edges"]
+    disp_base = int(scheme_info["display_index_base"])
     hf = S // 32
     hh = S // 8
 
@@ -29,17 +47,18 @@ def get_model_architecture():
         GraphEdge(
             source=i,
             target=j,
-            name_source=NODE_NAMES[i],
-            name_target=NODE_NAMES[j],
+            name_source=node_names[i],
+            name_target=node_names[j],
         )
-        for i, j in EDGES
+        for i, j in edges
     ]
 
     nodes_metadata = []
-    for i, name in enumerate(NODE_NAMES):
-        spec = LANDMARK_SPECS[i]
+    for i, name in enumerate(node_names):
+        spec = specs[i]
         nodes_metadata.append({
             "id": i,
+            "display_index": i + disp_base,
             "name": name,
             "display_name": spec["display_name"],
             "region_type": spec["region_group"],
@@ -137,7 +156,9 @@ def get_model_architecture():
         "img_size": S,
         "backbone": "EfficientNetV2-S (ImageNet-1K pre-trained)",
         "num_nodes": NUM_NODES,
-        "num_edges": len(EDGES),
+        "num_edges": len(edges),
+        "landmark_scheme": scheme,
+        "display_index_base": disp_base,
         "nodes": nodes_metadata,
         "edges": edge_list,
         "num_bins": 228,
@@ -232,6 +253,8 @@ def get_graph_attention_inspection(
         return {
             "image_id": image_id,
             "img_size": xai["img_size"],
+            "landmark_scheme": xai.get("landmark_scheme", "legacy13"),
+            "display_index_base": xai.get("display_index_base", 0),
             "sex": xai["sex"],
             "reference_bone_age_months": xai["reference_bone_age_months"],
             "predicted_bone_age_months": xai["predicted_bone_age_months"],

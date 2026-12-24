@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis,
@@ -85,6 +85,7 @@ export const ResearchWorkstation: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [activeRunId, setActiveRunId] = useState("ablation_osga_full");
+  const [userPickedRun, setUserPickedRun] = useState(false);
   const [evalSplit, setEvalSplit] = useState<"val" | "test">("test");
   const [xaiSampleId, setXaiSampleId] = useState<string>("");
 
@@ -141,6 +142,14 @@ export const ResearchWorkstation: React.FC = () => {
     }
     return filtered;
   }, [experiments, activeRunId]);
+
+  useEffect(() => {
+    if (userPickedRun || experiments.length === 0) return;
+    const rusRun = experiments.find((e: any) => e.experiment_id === "osga_rus13" && (e.has_best || e.has_stage1));
+    if (rusRun && activeRunId !== "osga_rus13") {
+      setActiveRunId("osga_rus13");
+    }
+  }, [experiments, userPickedRun, activeRunId]);
   const runHistory = runHistoryResp?.history || [];
   const evalMetrics = evalSplit === "val" ? overview?.evaluation_val : overview?.evaluation_test;
   const isTrained = modelStatus?.checkpoint_loaded ?? false;
@@ -287,7 +296,7 @@ export const ResearchWorkstation: React.FC = () => {
               {/* Persistent Run Selector */}
               <select
                 value={activeRunId}
-                onChange={(e) => setActiveRunId(e.target.value)}
+                onChange={(e) => { setUserPickedRun(true); setActiveRunId(e.target.value); }}
                 title="Active Experiment Run"
                 className="px-2.5 py-1.5 rounded-xl border border-[#e2e8f0] dark:border-slate-700 bg-[#f8fafc] dark:bg-slate-800 text-xs font-bold max-w-[165px]"
               >
@@ -477,7 +486,10 @@ export const ResearchWorkstation: React.FC = () => {
                                 {showOverlay && predResult?.landmarks && (
                                   <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full pointer-events-none">
                                     {predResult.landmarks.map((lm) => (
-                                      <circle key={lm.node_id} cx={lm.x_norm * 100} cy={lm.y_norm * 100} r={1.8} fill="#f97316" stroke="#fff" strokeWidth="0.5" />
+                                      <g key={lm.node_id}>
+                                        <circle cx={lm.x_norm * 100} cy={lm.y_norm * 100} r={1.8} fill={lm.color || "#f97316"} stroke="#fff" strokeWidth="0.5" />
+                                        <text x={lm.x_norm * 100 + 2.0} y={lm.y_norm * 100 + 0.9} fill="#fef08a" fontSize="2.8" fontWeight="bold">{lm.display_index ?? lm.node_id}</text>
+                                      </g>
                                     ))}
                                   </svg>
                                 )}
@@ -503,7 +515,10 @@ export const ResearchWorkstation: React.FC = () => {
                               {showOverlay && predResult?.landmarks && (
                                 <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full pointer-events-none">
                                   {predResult.landmarks.map((lm) => (
-                                    <circle key={lm.node_id} cx={lm.x_norm * 100} cy={lm.y_norm * 100} r={1.8} fill="#f97316" stroke="#fff" strokeWidth="0.5" />
+                                    <g key={lm.node_id}>
+                                      <circle cx={lm.x_norm * 100} cy={lm.y_norm * 100} r={1.8} fill={lm.color || "#f97316"} stroke="#fff" strokeWidth="0.5" />
+                                      <text x={lm.x_norm * 100 + 2.0} y={lm.y_norm * 100 + 0.9} fill="#fef08a" fontSize="2.8" fontWeight="bold">{lm.display_index ?? lm.node_id}</text>
+                                    </g>
                                   ))}
                                 </svg>
                               )}
@@ -574,9 +589,14 @@ export const ResearchWorkstation: React.FC = () => {
                             <div className="text-xs text-[#78859b]">Var = {predResult.uncertainty.variance.toFixed(1)} mo²</div>
                           </div>
                           <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-[#e9edf5] dark:border-slate-800">
-                            <div className="text-[10px] font-bold uppercase text-[#8c98ad]">95% Mass Interval</div>
-                            <div className="text-xl font-extrabold font-mono mt-1">{predResult.uncertainty.central_95_mass_interval_months[0].toFixed(0)}–{predResult.uncertainty.central_95_mass_interval_months[1].toFixed(0)}m</div>
-                            <div className="text-xs text-[#78859b]">Peak bin: {predResult.prediction.most_probable_age_months}m</div>
+                            <div className="text-[10px] font-bold uppercase text-[#8c98ad]">90% / 95% Intervals</div>
+                            <div className="text-lg font-extrabold font-mono mt-1">{predResult.uncertainty.central_95_mass_interval_months[0].toFixed(0)}–{predResult.uncertainty.central_95_mass_interval_months[1].toFixed(0)}m</div>
+                            <div className="text-[11px] text-[#78859b]">
+                              {predResult.uncertainty.central_90_mass_interval_months
+                                ? `90%: ${predResult.uncertainty.central_90_mass_interval_months[0].toFixed(0)}–${predResult.uncertainty.central_90_mass_interval_months[1].toFixed(0)}m · `
+                                : ""}
+                              Peak: {predResult.prediction.most_probable_age_months}m
+                            </div>
                           </div>
                           <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-[#e9edf5] dark:border-slate-800">
                             <div className="text-[10px] font-bold uppercase text-[#8c98ad]">Chron / Ref Diff</div>
@@ -587,7 +607,7 @@ export const ResearchWorkstation: React.FC = () => {
                                     ? `${(predResult.prediction.bone_age_months - activeDatasetSampleObj.boneage_months).toFixed(1)}m vs Ref`
                                     : "N/A")}
                             </div>
-                            <div className="text-xs text-[#78859b] truncate">{predResult.model.checkpoint_id}</div>
+                            <div className="text-[11px] text-[#78859b] truncate">{predResult.model.checkpoint_id} · {predResult.timing_ms?.toFixed(0)}ms</div>
                           </div>
                         </div>
 
@@ -608,8 +628,11 @@ export const ResearchWorkstation: React.FC = () => {
 
                         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-[#e9edf5] dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                           {(predResult.landmarks || []).map((lm) => (
-                            <div key={lm.node_id} className="p-2 rounded-lg bg-[#f7f9fd] dark:bg-slate-800 flex justify-between">
-                              <span className="font-bold truncate">{ARCH_NODE_NAMES[lm.node_id] || lm.name}</span>
+                            <div key={lm.node_id} className="p-2 rounded-lg bg-[#f7f9fd] dark:bg-slate-800 flex justify-between gap-1">
+                              <span className="font-bold truncate">
+                                {lm.display_index != null ? `${lm.display_index}. ` : ""}
+                                {lm.display_name || ARCH_NODE_NAMES[lm.node_id] || lm.name}
+                              </span>
                               <span className="font-mono text-[#6378ec]">wt {((predResult.readout_weights?.[lm.name] || 0) * 100).toFixed(1)}%</span>
                             </div>
                           ))}

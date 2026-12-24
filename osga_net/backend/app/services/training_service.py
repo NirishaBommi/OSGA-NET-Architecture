@@ -310,6 +310,7 @@ class TrainingManager:
         amp: bool = True,
         max_samples: int = 0,
         heat_mode: str = "standard",
+        landmark_scheme: str = "legacy13",
         landmark_source: str = "template",
         landmark_csv: str | None = None,
         kl_weight: float = 1.0,
@@ -359,6 +360,7 @@ class TrainingManager:
             "amp": amp,
             "max_samples": max_samples,
             "heat_mode": heat_mode,
+            "landmark_scheme": landmark_scheme,
             "landmark_source": landmark_source,
             "landmark_csv": landmark_csv,
             "kl_weight": kl_weight,
@@ -388,7 +390,7 @@ class TrainingManager:
         if args_file.is_file():
             try:
                 ad = json.loads(args_file.read_text())
-                for k in ("img_size", "batch_size", "accum_steps", "epochs1", "epochs2", "lr", "backbone_lr_mult", "weight_decay", "lam", "sigma", "patience"):
+                for k in ("img_size", "batch_size", "accum_steps", "epochs1", "epochs2", "lr", "backbone_lr_mult", "weight_decay", "lam", "sigma", "patience", "heat_mode", "landmark_scheme", "landmark_source"):
                     if k in ad and ad[k] is not None:
                         extra[k] = ad[k]
                 if "model" in ad:
@@ -425,11 +427,13 @@ class TrainingManager:
             no_landmark = variant == "no_landmark"
 
             src = "none" if (model_name != "osga" or no_landmark) else str(cfg.get("landmark_source", "template"))
+            landmark_scheme = str(cfg.get("landmark_scheme", "legacy13"))
             kw = dict(
                 img_size=cfg["img_size"],
                 landmark_source=src,
                 landmark_csv=cfg.get("landmark_csv"),
                 normalize_orientation=bool(cfg.get("normalize_orientation", False)),
+                landmark_scheme=landmark_scheme,
             )
             tl = DataLoader(BoneAgeDataset(trn, train=True, **kw), cfg["batch_size"], shuffle=True)
             vl = DataLoader(BoneAgeDataset(val, train=False, **kw), cfg["batch_size"], shuffle=False)
@@ -447,6 +451,7 @@ class TrainingManager:
                     use_chron=False,
                     detach_roi_coords=detach_roi_coords,
                     heat_mode=heat_mode,
+                    landmark_scheme=landmark_scheme,
                 )
             try:
                 model = build_model(model_name, **mkw).to(dev)

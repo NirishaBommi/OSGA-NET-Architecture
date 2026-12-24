@@ -16,15 +16,21 @@ def basic(y, p):
     pearson_r = None
     if len(y_arr) >= 2 and float(np.std(y_arr)) > 0 and float(np.std(p_arr)) > 0:
         pearson_r = float(np.corrcoef(y_arr, p_arr)[0, 1])
+    ss_res = float(np.sum(err ** 2))
+    ss_tot = float(np.sum((y_arr - y_arr.mean()) ** 2))
+    r2 = float(1.0 - ss_res / ss_tot) if ss_tot > 0 else None
     return {
         "n": int(len(ae)),
         "mae": float(ae.mean()),
         "rmse": float(np.sqrt((err ** 2).mean())),
+        "r2": r2,
         "acc_6mo": float((ae <= 6).mean() * 100),
         "acc_12mo": float((ae <= 12).mean() * 100),
         "pearson_r": pearson_r,
         "mean_error": float(err.mean()),
         "median_ae": float(np.median(ae)),
+        "min_ae": float(ae.min()),
+        "max_ae": float(ae.max()),
         "error_sd": float(ae.std()),
         "signed_error_sd": float(err.std()),
     }
@@ -194,6 +200,30 @@ def full_report(df: pd.DataFrame, probs: np.ndarray | None = None):
         _, lo, hi = bootstrap_ci(np.abs(df.true - df.pred))
         rep["overall"].update(mae_ci95=[lo, hi])
     return rep
+
+
+def summarize_film_tensors(g: np.ndarray, b: np.ndarray, pre_n: np.ndarray | None = None, post_n: np.ndarray | None = None) -> dict:
+    """Summarize [K, D] FiLM gamma/beta arrays into scalar stats and per-node distributions."""
+    return {
+        "gamma_summary": {
+            "min": round(float(g.min()), 4),
+            "max": round(float(g.max()), 4),
+            "mean": round(float(g.mean()), 4),
+            "std": round(float(g.std()), 4),
+        },
+        "beta_summary": {
+            "min": round(float(b.min()), 4),
+            "max": round(float(b.max()), 4),
+            "mean": round(float(b.mean()), 4),
+            "std": round(float(b.std()), 4),
+        },
+        "gamma_node_mean": [round(float(v), 5) for v in g.mean(axis=-1)],
+        "gamma_node_l2": [round(float(v), 4) for v in np.linalg.norm(g, axis=-1)],
+        "beta_node_mean": [round(float(v), 5) for v in b.mean(axis=-1)],
+        "beta_node_l2": [round(float(v), 4) for v in np.linalg.norm(b, axis=-1)],
+        "pre_film_norm": [round(float(v), 4) for v in pre_n] if pre_n is not None else None,
+        "post_film_norm": [round(float(v), 4) for v in post_n] if post_n is not None else None,
+    }
 
 
 def save_json(obj, path):

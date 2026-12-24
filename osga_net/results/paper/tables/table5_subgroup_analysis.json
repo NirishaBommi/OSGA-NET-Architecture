@@ -4,9 +4,11 @@
     "n": 615,
     "MAE (mo.)": 5.925,
     "RMSE (mo.)": 8.422,
+    "R2": 0.96,
     "Acc \u22646m (%)": 64.23,
     "Acc \u226412m (%)": 88.29,
     "Mean Error (mo.)": 0.046,
+    "Median AE (mo.)": 4.349,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -14,9 +16,11 @@
     "n": 520,
     "MAE (mo.)": 6.958,
     "RMSE (mo.)": 9.178,
+    "R2": 0.9419,
     "Acc \u22646m (%)": 52.31,
     "Acc \u226412m (%)": 83.46,
     "Mean Error (mo.)": -1.25,
+    "Median AE (mo.)": 5.581,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -24,9 +28,11 @@
     "n": 350,
     "MAE (mo.)": 7.211,
     "RMSE (mo.)": 9.447,
+    "R2": 0.8921,
     "Acc \u22646m (%)": 49.43,
     "Acc \u226412m (%)": 83.14,
     "Mean Error (mo.)": 0.03,
+    "Median AE (mo.)": 6.061,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -34,9 +40,11 @@
     "n": 170,
     "MAE (mo.)": 6.438,
     "RMSE (mo.)": 8.599,
+    "R2": 0.7034,
     "Acc \u22646m (%)": 58.24,
     "Acc \u226412m (%)": 84.12,
     "Mean Error (mo.)": -3.883,
+    "Median AE (mo.)": 4.978,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -44,9 +52,11 @@
     "n": 418,
     "MAE (mo.)": 6.832,
     "RMSE (mo.)": 9.433,
+    "R2": 0.9352,
     "Acc \u22646m (%)": 56.22,
     "Acc \u226412m (%)": 84.69,
     "Mean Error (mo.)": 0.771,
+    "Median AE (mo.)": 5.176,
     "Protocol": "development split - not comparable to Table II"
   },
   {
@@ -54,9 +64,11 @@
     "n": 197,
     "MAE (mo.)": 4.001,
     "RMSE (mo.)": 5.713,
+    "R2": 0.8685,
     "Acc \u22646m (%)": 81.22,
     "Acc \u226412m (%)": 95.94,
     "Mean Error (mo.)": -1.493,
+    "Median AE (mo.)": 2.766,
     "Protocol": "development split - not comparable to Table II"
   }
 ]

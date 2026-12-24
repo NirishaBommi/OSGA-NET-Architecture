@@ -5,8 +5,9 @@ import { Download, Eye, EyeOff, Network, Sliders, ZoomIn, ZoomOut, RotateCcw } f
 import { fetchDatasetSamples, fetchLandmarksInspection, fetchGraphAttention } from "../../services/api";
 
 const ANAT_DISPLAY: Record<string, string> = {
-  radius_distal: "0. Distal Radius",
-  ulna_distal: "1. Distal Ulna",
+  // Legacy 13
+  radius_distal: "Radius",
+  ulna_distal: "Ulna",
   carpal_scaphoid_lunate: "2. Scaphoid-Lunate Region",
   carpal_capitate: "3. Capitate",
   carpal_hamate: "4. Hamate",
@@ -18,7 +19,29 @@ const ANAT_DISPLAY: Record<string, string> = {
   mc5_epiphysis: "10. Fifth Metacarpal Epiphysis",
   phalanx_thumb_prox: "11. Thumb Proximal Phalanx",
   phalanx_mid_prox: "12. Middle Finger Proximal Phalanx",
+  // TW-RUS 13 (Point numbering 1..13)
+  mc1: "3. First metacarpal distal epiphysis",
+  mc3: "4. Third metacarpal distal epiphysis",
+  mc5: "5. Fifth metacarpal distal epiphysis",
+  prox_phalanx_1: "6. First proximal phalanx epiphysis",
+  prox_phalanx_3: "7. Third proximal phalanx reference point",
+  prox_phalanx_5: "8. Fifth proximal phalanx reference point",
+  mid_phalanx_3: "9. Third middle phalanx reference point",
+  mid_phalanx_5: "10. Fifth middle phalanx reference point",
+  dist_phalanx_1: "11. First distal phalanx reference point",
+  dist_phalanx_3: "12. Third distal phalanx reference point",
+  dist_phalanx_5: "13. Fifth distal phalanx reference point",
 };
+
+function nodeDisplayNum(n: any, fallbackIdx: number, base?: number): number {
+  if (n?.display_index !== undefined && n?.display_index !== null) return Number(n.display_index);
+  return (base ?? 0) + fallbackIdx;
+}
+
+function shortRegionTag(n: any, idxNum: number): string {
+  if (n?.display_name) return `${idxNum}. ${n.display_name}`;
+  return String(n?.name || "").replace("carpal_", "c_").replace("_epiphysis", "").replace("_phalanx_", " P");
+}
 
 const LANDMARK_COLORS = [
   "#ef4444", "#f97316",
@@ -55,6 +78,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
   const [layerIdx, setLayerIdx] = useState<number>(1);
   const [headIdx, setHeadIdx] = useState<number>(-1); // -1 = mean across 4 heads
   const [selectedNode, setSelectedNode] = useState<number | null>(8);
+  const [filmView, setFilmView] = useState<"norms" | "params">("norms");
   const graphSvgRef = useRef<SVGSVGElement | null>(null);
 
   const { data: testSamples } = useQuery({
@@ -103,10 +127,18 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
 
   const filmNormData = useMemo(() => {
     if (!gatData?.film?.pre_film_norm || !gatData?.film?.post_film_norm) return [];
+    const sc = gatData.film.sex_comparison;
+    const gm = gatData.film.gamma_node_mean || [];
+    const bm = gatData.film.beta_node_mean || [];
+    const base = gatData.display_index_base ?? 0;
     return (gatData.nodes || []).map((n: any, idx: number) => ({
-      name: n.name.replace("carpal_", "c_").replace("_epiphysis", ""),
+      name: shortRegionTag(n, nodeDisplayNum(n, idx, base)),
       pre: gatData.film.pre_film_norm[idx],
       post: gatData.film.post_film_norm[idx],
+      maleNorm: sc?.male_post_film_norm?.[idx] ?? null,
+      femaleNorm: sc?.female_post_film_norm?.[idx] ?? null,
+      gammaMean: gm[idx] ?? 0,
+      betaMean: bm[idx] ?? 0,
     }));
   }, [gatData]);
 
@@ -232,12 +264,13 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
           ) : (() => {
             const nodes = lmData.nodes || [];
             const channels = lmData.heatmap_channels || [];
+            const dispBase = lmData.display_index_base ?? 0;
             const origW = lmData.orig_size?.[0] || lmData.img_size || 384;
             const origH = lmData.orig_size?.[1] || lmData.img_size || 384;
             const selNode = nodes[selectedLmIdx] || nodes[0];
             const selChannel = channels[selectedLmIdx] || channels[0];
             const chartData = nodes.map((n: any) => ({
-              name: `${n.node_id}`,
+              name: `${nodeDisplayNum(n, n.node_id, dispBase)}`,
               label: n.display_name || n.name,
               spreadPct: n.spatial_std_norm != null ? Number((n.spatial_std_norm * 100).toFixed(2)) : 0,
               rawPeak: n.raw_peak_activation != null ? Number(n.raw_peak_activation.toFixed(3)) : 0,
@@ -249,7 +282,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                 {/* Main Viewer + 13 Landmark Legend */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800">
-                    {/* MODE A: Original X-ray with exact pixel coordinates */}
+                    {/* MODE A: Original X-ray & Preprocessed 384x384 Side-by-Side Alignment */}
                     {viewMode === "orig" && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -258,20 +291,30 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                             <div className="relative max-w-full max-h-full" style={{ aspectRatio: `${origW} / ${origH}`, height: origH >= origW ? "100%" : "auto", width: origW > origH ? "100%" : "auto", transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }}>
                               <img src={lmData.orig_b64 || lmData.clahe_b64} alt="Original Radiograph" className="w-full h-full object-fill block" />
                               <svg viewBox={`0 0 ${origW} ${origH}`} className="absolute inset-0 w-full h-full">
-                                {nodes.map((n: any) => visibleNodes[n.node_id] && n.x_orig_px != null && (
+                                {nodes.map((n: any) => visibleNodes[n.node_id] && (
                                   <g key={n.node_id} onClick={() => setSelectedLmIdx(n.node_id)} className="cursor-pointer">
-                                    <circle
-                                      cx={n.x_orig_px}
-                                      cy={n.y_orig_px}
-                                      r={Math.max(origW, origH) * (selectedLmIdx === n.node_id ? 0.017 : 0.012)}
-                                      fill={n.color || LANDMARK_COLORS[n.node_id]}
-                                      fillOpacity={0.85}
-                                      stroke="#ffffff"
-                                      strokeWidth={Math.max(origW, origH) * 0.003}
-                                    />
-                                    <text x={n.x_orig_px + Math.max(origW, origH) * 0.016} y={n.y_orig_px + Math.max(origW, origH) * 0.008} fill="#fef08a" fontSize={Math.max(origW, origH) * 0.025} fontWeight="bold">
-                                      {n.node_id}
-                                    </text>
+                                    {showPseudo && n.pseudo_x_orig_px != null && n.pseudo_y_orig_px != null && (
+                                      <g transform={`translate(${n.pseudo_x_orig_px}, ${n.pseudo_y_orig_px})`}>
+                                        <line x1={-Math.max(origW, origH) * 0.011} y1={-Math.max(origW, origH) * 0.011} x2={Math.max(origW, origH) * 0.011} y2={Math.max(origW, origH) * 0.011} stroke="#22d3ee" strokeWidth={Math.max(origW, origH) * 0.004} />
+                                        <line x1={Math.max(origW, origH) * 0.011} y1={-Math.max(origW, origH) * 0.011} x2={-Math.max(origW, origH) * 0.011} y2={Math.max(origW, origH) * 0.011} stroke="#22d3ee" strokeWidth={Math.max(origW, origH) * 0.004} />
+                                      </g>
+                                    )}
+                                    {n.x_orig_px != null && (
+                                      <>
+                                        <circle
+                                          cx={n.x_orig_px}
+                                          cy={n.y_orig_px}
+                                          r={Math.max(origW, origH) * (selectedLmIdx === n.node_id ? 0.017 : 0.012)}
+                                          fill={n.color || LANDMARK_COLORS[n.node_id]}
+                                          fillOpacity={0.85}
+                                          stroke="#ffffff"
+                                          strokeWidth={Math.max(origW, origH) * 0.003}
+                                        />
+                                        <text x={n.x_orig_px + Math.max(origW, origH) * 0.016} y={n.y_orig_px + Math.max(origW, origH) * 0.008} fill="#fef08a" fontSize={Math.max(origW, origH) * 0.025} fontWeight="bold">
+                                          {nodeDisplayNum(n, n.node_id, dispBase)}
+                                        </text>
+                                      </>
+                                    )}
                                   </g>
                                 ))}
                               </svg>
@@ -283,10 +326,20 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                           <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
                             <img src={lmData.clahe_b64} alt="Preprocessed" style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="w-full h-full object-contain" />
                             <svg viewBox="0 0 100 100" style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)` }} className="absolute inset-0 w-full h-full">
-                              {nodes.map((n: any) => visibleNodes[n.node_id] && n.x_norm != null && (
+                              {nodes.map((n: any) => visibleNodes[n.node_id] && (
                                 <g key={n.node_id} onClick={() => setSelectedLmIdx(n.node_id)} className="cursor-pointer">
-                                  <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={selectedLmIdx === n.node_id ? 2.4 : 1.7} fill={n.color || LANDMARK_COLORS[n.node_id]} stroke="#fff" strokeWidth={0.5} />
-                                  <text x={n.x_norm * 100 + 2.2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.1" fontWeight="bold">{n.node_id}</text>
+                                  {showPseudo && n.pseudo_x_norm != null && (
+                                    <g transform={`translate(${n.pseudo_x_norm * 100}, ${n.pseudo_y_norm * 100})`}>
+                                      <line x1="-1.5" y1="-1.5" x2="1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.6" />
+                                      <line x1="1.5" y1="-1.5" x2="-1.5" y2="1.5" stroke="#22d3ee" strokeWidth="0.6" />
+                                    </g>
+                                  )}
+                                  {n.x_norm != null && (
+                                    <>
+                                      <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={selectedLmIdx === n.node_id ? 2.4 : 1.7} fill={n.color || LANDMARK_COLORS[n.node_id]} stroke="#fff" strokeWidth={0.5} />
+                                      <text x={n.x_norm * 100 + 2.2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.1" fontWeight="bold">{nodeDisplayNum(n, n.node_id, dispBase)}</text>
+                                    </>
+                                  )}
                                 </g>
                               ))}
                             </svg>
@@ -301,7 +354,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                         <div>
                           <div className="text-xs font-bold mb-2 flex items-center gap-2">
                             <span className="w-3 h-3 rounded-full inline-block" style={{ backgroundColor: selNode.color || LANDMARK_COLORS[selNode.node_id] }} />
-                            <span>#{selNode.node_id}: {selNode.display_name || selNode.name} — Isolated Channel Activation</span>
+                            <span>#{nodeDisplayNum(selNode, selNode.node_id, dispBase)}: {selNode.display_name || selNode.name} — Isolated Channel Activation</span>
                           </div>
                           <div className="bg-black rounded-xl overflow-hidden aspect-square relative">
                             {selChannel?.overlay_b64 && <img src={selChannel.overlay_b64} alt={selNode.name} className="w-full h-full object-contain" />}
@@ -367,7 +420,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                                   {n.x_norm !== null && (
                                     <>
                                       <circle cx={n.x_norm * 100} cy={n.y_norm * 100} r={selectedLmIdx === n.node_id ? 2.4 : 1.8} fill={n.color || LANDMARK_COLORS[n.node_id]} fillOpacity={0.9} stroke="#fff" strokeWidth="0.55" />
-                                      <text x={n.x_norm * 100 + 2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.2" fontWeight="bold">{n.node_id}</text>
+                                      <text x={n.x_norm * 100 + 2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.2" fontWeight="bold">{nodeDisplayNum(n, n.node_id, dispBase)}</text>
                                     </>
                                   )}
                                 </g>
@@ -399,7 +452,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                               <thead className="text-[10px] uppercase text-[#8c98ad] border-b"><tr><th className="py-1.5">Joint</th><th>GT px</th><th>Pred px</th><th>Err (px)</th></tr></thead>
                               <tbody className="divide-y">
                                 {nodes.map((n: any) => (
-                                  <tr key={n.node_id}><td className="py-1 font-sans">{n.node_id}: {n.display_name}</td><td>{n.gt_x_orig_px ?? "—"}, {n.gt_y_orig_px ?? "—"}</td><td>{n.x_orig_px}, {n.y_orig_px}</td><td className="font-bold">{n.localization_error_px ?? "—"}</td></tr>
+                                  <tr key={n.node_id}><td className="py-1 font-sans">{nodeDisplayNum(n, n.node_id, dispBase)}: {n.display_name}</td><td>{n.gt_x_orig_px ?? "—"}, {n.gt_y_orig_px ?? "—"}</td><td>{n.x_orig_px}, {n.y_orig_px}</td><td className="font-bold">{n.localization_error_px ?? "—"}</td></tr>
                                 ))}
                               </tbody>
                             </table>
@@ -441,7 +494,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                                 const shift = n.x_norm != null ? Math.hypot(n.x_norm - n.pseudo_x_norm, n.y_norm - n.pseudo_y_norm) : null;
                                 return (
                                   <tr key={n.node_id}>
-                                    <td className="py-1 font-sans truncate">{n.node_id}: {n.display_name}</td>
+                                    <td className="py-1 font-sans truncate">{nodeDisplayNum(n, n.node_id, dispBase)}: {n.display_name}</td>
                                     <td>({n.pseudo_x_norm.toFixed(2)}, {n.pseudo_y_norm.toFixed(2)})</td>
                                     <td>({n.x_norm?.toFixed(2) ?? "—"}, {n.y_norm?.toFixed(2) ?? "—"})</td>
                                     <td>{shift != null ? `${(shift * 100).toFixed(1)}%` : "—"}</td>
@@ -504,7 +557,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                             </button>
                             <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: n.color || LANDMARK_COLORS[n.node_id] }} />
                             <div className="truncate">
-                              <div className="font-bold truncate">{n.node_id}. {n.display_name || n.name}</div>
+                              <div className="font-bold truncate">{nodeDisplayNum(n, n.node_id, dispBase)}. {n.display_name || n.name}</div>
                               <div className="text-[10px] font-mono text-[#8c98ad]">
                                 norm ({n.x_norm?.toFixed(2) ?? "—"}, {n.y_norm?.toFixed(2) ?? "—"}) · orig ({n.x_orig_px ?? "—"}, {n.y_orig_px ?? "—"})
                               </div>
@@ -538,7 +591,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                             <img src={ch.overlay_b64} alt={ch.name} className="w-full aspect-square object-cover rounded-lg bg-black" />
                             <div className="text-[10px] font-bold truncate flex items-center justify-center gap-1">
                               <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ backgroundColor: ch.color || LANDMARK_COLORS[ch.node_id] }} />
-                              <span className="truncate">{ch.node_id}: {ch.display_name || ch.name}</span>
+                              <span className="truncate">{nodeDisplayNum(ch, ch.node_id, dispBase)}: {ch.display_name || ch.name}</span>
                             </div>
                             <div className="text-[10px] font-mono text-[#8c98ad]">
                               Raw Pk: {ch.raw_peak_activation ?? ch.peak_intensity} · σ {ch.spatial_std_norm ?? "—"}
@@ -624,7 +677,7 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                             strokeWidth={isSel ? 0.7 : 0.45}
                           />
                           <text x={n.x_norm * 100 + 2.2} y={n.y_norm * 100 + 1} fill="#fef08a" fontSize="3.0" fontWeight="bold">
-                            {n.node_id}
+                            {nodeDisplayNum(n, n.node_id, gatData.display_index_base)}
                           </text>
                         </g>
                       );
@@ -634,20 +687,23 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                 {selectedNode !== null && gatData.nodes?.[selectedNode] && (
                   <div className="p-3 rounded-xl bg-[#f7f9fd] dark:bg-slate-800/70 text-xs space-y-1">
                     <div className="font-bold text-[#1a253c] dark:text-slate-100">
-                      Selected Node: {ANAT_DISPLAY[gatData.nodes[selectedNode].name] || gatData.nodes[selectedNode].name}
+                      Selected Node: {nodeDisplayNum(gatData.nodes[selectedNode], selectedNode, gatData.display_index_base)}. {gatData.nodes[selectedNode].display_name || ANAT_DISPLAY[gatData.nodes[selectedNode].name] || gatData.nodes[selectedNode].name}
                     </div>
                     <div className="text-[11px] font-mono text-[#55637e] dark:text-slate-300">
-                      Readout weight: {gatData.nodes[selectedNode].readout_weight?.toFixed(4)} | Self-attention α({selectedNode},{selectedNode}): {attnMatrix[selectedNode]?.[selectedNode]?.toFixed(3) ?? "N/A"}
+                      Readout weight: {gatData.nodes[selectedNode].readout_weight?.toFixed(4)} | Self-attention α({nodeDisplayNum(gatData.nodes[selectedNode], selectedNode, gatData.display_index_base)},{nodeDisplayNum(gatData.nodes[selectedNode], selectedNode, gatData.display_index_base)}): {attnMatrix[selectedNode]?.[selectedNode]?.toFixed(3) ?? "N/A"}
                     </div>
                     <div className="text-[11px] flex flex-wrap gap-2 pt-1">
                       {(gatData.edges || [])
                         .filter(([u, v]: [number, number]) => u === selectedNode || v === selectedNode)
                         .map(([u, v]: [number, number]) => {
                           const nb = u === selectedNode ? v : u;
+                          const nbNode = gatData.nodes?.[nb];
+                          const nbDisp = nodeDisplayNum(nbNode, nb, gatData.display_index_base);
+                          const nbLabel = nbNode?.display_name || nbNode?.name?.split("_")[0] || nb;
                           const w = attnMatrix[selectedNode]?.[nb] ?? 0;
                           return (
                             <span key={nb} className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-200 font-mono">
-                              ↔ {nb} ({gatData.nodes?.[nb]?.name.split("_")[0]}): {w.toFixed(3)}
+                              ↔ {nbDisp} ({nbLabel}): {w.toFixed(3)}
                             </span>
                           );
                         })}
@@ -668,19 +724,24 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                         <thead>
                           <tr>
                             <th className="p-1"></th>
-                            {attnMatrix.map((_, j) => <th key={j} className="p-1 text-[#8c98ad]">{j}</th>)}
+                            {attnMatrix.map((_, j) => (
+                              <th key={j} className="p-1 text-[#8c98ad]">{nodeDisplayNum(gatData.nodes?.[j], j, gatData.display_index_base)}</th>
+                            ))}
                           </tr>
                         </thead>
                         <tbody>
-                          {attnMatrix.map((row, i) => (
+                          {attnMatrix.map((row, i) => {
+                            const rowLbl = nodeDisplayNum(gatData.nodes?.[i], i, gatData.display_index_base);
+                            return (
                             <tr key={i}>
-                              <td className={`p-1 font-bold ${selectedNode === i ? "text-[#6378ec]" : "text-[#8c98ad]"}`}>{i}</td>
+                              <td className={`p-1 font-bold ${selectedNode === i ? "text-[#6378ec]" : "text-[#8c98ad]"}`}>{rowLbl}</td>
                               {row.map((val, j) => {
+                                const colLbl = nodeDisplayNum(gatData.nodes?.[j], j, gatData.display_index_base);
                                 const alpha = Math.min(1, Math.max(0.04, val * 1.8));
                                 return (
                                   <td
                                     key={j}
-                                    title={`α(${i}←${j}) = ${val.toFixed(4)}`}
+                                    title={`α(${rowLbl}←${colLbl}) = ${val.toFixed(4)}`}
                                     onClick={() => setSelectedNode(i)}
                                     style={{ backgroundColor: `rgba(79, 70, 229, ${val > 0 ? alpha : 0.03})` }}
                                     className={`w-6 h-6 text-center cursor-pointer border border-white/20 ${alpha > 0.5 ? "text-white font-bold" : "text-slate-600 dark:text-slate-300"}`}
@@ -690,7 +751,8 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                                 );
                               })}
                             </tr>
-                          ))}
+                          );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -699,20 +761,58 @@ export const InterpretabilityPanels: React.FC<Props> = ({ mode, activeRunId, ini
                   )}
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800">
-                  <h3 className="text-sm font-bold text-[#1a253c] dark:text-slate-100 mb-2">Per-Node FiLM Feature Conditioning ({gatData.sex})</h3>
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[#1a253c] dark:text-slate-100">Per-Node FiLM Feature Conditioning ({gatData.sex})</h3>
+                    {filmNormData.length > 0 && (
+                      <div className="flex gap-1 text-[11px]">
+                        <button type="button" onClick={() => setFilmView("norms")} className={`px-2.5 py-1 rounded-lg font-bold ${filmView === "norms" ? "bg-[#6378ec] text-white" : "border border-[#e2e8f0] dark:border-slate-700"}`}>Norms (M vs F)</button>
+                        <button type="button" onClick={() => setFilmView("params")} className={`px-2.5 py-1 rounded-lg font-bold ${filmView === "params" ? "bg-[#6378ec] text-white" : "border border-[#e2e8f0] dark:border-slate-700"}`}>Node γ &amp; β</button>
+                      </div>
+                    )}
+                  </div>
+                  {gatData?.film?.gamma_summary && (
+                    <div className="flex flex-wrap gap-2 text-[10px] font-mono text-[#55637e] dark:text-slate-300">
+                      <span className="px-2 py-0.5 rounded bg-[#f7f9fd] dark:bg-slate-800">γ mean {gatData.film.gamma_summary.mean} [{gatData.film.gamma_summary.min}, {gatData.film.gamma_summary.max}]</span>
+                      <span className="px-2 py-0.5 rounded bg-[#f7f9fd] dark:bg-slate-800">β mean {gatData.film.beta_summary?.mean} [{gatData.film.beta_summary?.min}, {gatData.film.beta_summary?.max}]</span>
+                      {gatData.film.sex_comparison && (
+                        <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200">
+                          Counterfactual Age: M {gatData.film.sex_comparison.male_pred_months}m vs F {gatData.film.sex_comparison.female_pred_months}m
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {filmNormData.length > 0 ? (
                     <div className="h-52">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={filmNormData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.4} />
-                          <XAxis dataKey="name" tick={{ fontSize: 9 }} angle={-25} textAnchor="end" height={45} />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <Tooltip />
-                          <Legend wrapperStyle={{ fontSize: 11 }} />
-                          <Bar dataKey="pre" name="Pre-FiLM ||v||" fill="#94a3b8" />
-                          <Bar dataKey="post" name="Post-FiLM ||v'||" fill="#6378ec" />
-                        </BarChart>
+                        {filmView === "norms" ? (
+                          <BarChart data={filmNormData}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.4} />
+                            <XAxis dataKey="name" tick={{ fontSize: 9 }} angle={-25} textAnchor="end" height={45} />
+                            <YAxis tick={{ fontSize: 10 }} />
+                            <Tooltip />
+                            <Legend wrapperStyle={{ fontSize: 11 }} />
+                            <Bar dataKey="pre" name="Pre-FiLM ||v||" fill="#94a3b8" />
+                            {gatData?.film?.sex_comparison ? (
+                              <>
+                                <Bar dataKey="maleNorm" name="Post-FiLM Male" fill="#2563eb" />
+                                <Bar dataKey="femaleNorm" name="Post-FiLM Female" fill="#ec4899" />
+                              </>
+                            ) : (
+                              <Bar dataKey="post" name="Post-FiLM ||v'||" fill="#6378ec" />
+                            )}
+                          </BarChart>
+                        ) : (
+                          <BarChart data={filmNormData}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.4} />
+                            <XAxis dataKey="name" tick={{ fontSize: 9 }} angle={-25} textAnchor="end" height={45} />
+                            <YAxis tick={{ fontSize: 10 }} />
+                            <Tooltip />
+                            <Legend wrapperStyle={{ fontSize: 11 }} />
+                            <Bar dataKey="gammaMean" name="Mean γ (Scale)" fill="#6378ec" />
+                            <Bar dataKey="betaMean" name="Mean β (Shift)" fill="#f97316" />
+                          </BarChart>
+                        )}
                       </ResponsiveContainer>
                     </div>
                   ) : (

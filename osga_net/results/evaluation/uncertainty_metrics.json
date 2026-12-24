@@ -4,7 +4,7 @@
   "split_protocol": "development split - not comparable to Table II",
   "calibration": {
     "pearson_std_vs_abs_err": 0.31581334645522413,
-    "pearson_var_vs_abs_err": 0.2884519991882217,
+    "pearson_var_vs_abs_err": 0.2884519991882216,
     "reliability": [
       {
         "bin": 0,
@@ -23,7 +23,7 @@
       {
         "bin": 2,
         "mean_std": 10.122444421709371,
-        "mean_var": 102.49084868964765,
+        "mean_var": 102.49084868964766,
         "mean_abs_err": 7.0917218834293045,
         "n": 227
       },
@@ -56,7 +56,7 @@
         "observed_pct": 66.61,
         "calibration_error": 0.1661,
         "signed_coverage_gap": 0.1661,
-        "mean_interval_width_months": 12.83
+        "mean_interval_width_months": 12.84
       },
       {
         "expected_coverage": 0.8,

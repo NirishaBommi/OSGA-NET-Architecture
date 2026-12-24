@@ -1,0 +1,161 @@
+{
+  "schema_version": "1.0",
+  "dataset": "RSNA Pediatric Bone Age",
+  "target_scheme": "rus13",
+  "source_json_inspection": {
+    "source_json_found_on_disk": false,
+    "inspected_directories": [
+      "osga_net/data",
+      "osga_net/data/raw",
+      "osga_net/data/raw/boneage-training-dataset",
+      "osga_net/data/raw/boneage-test-dataset"
+    ],
+    "files_found": [
+      "boneage-training-dataset.csv",
+      "boneage-test-dataset.csv",
+      "splits.csv",
+      "landmark_annotations_template.csv",
+      "landmark_annotations_rus13_template.csv"
+    ],
+    "conclusion": "No original RSNA 17-keypoint anatomical annotation JSON files exist on disk. Do not invent or extrapolate 17-to-13 index correspondences without an inspected source JSON containing named keypoint definitions."
+  },
+  "conversion_rules": {
+    "require_named_keypoints": true,
+    "reject_blind_index_assumption": true,
+    "treat_visibility_zero_as_missing": true,
+    "missing_value_representation": "NaN (normalized coord) and v=0 (excluded from loss)",
+    "forbid_cross_channel_copying": true
+  },
+  "target_landmarks": [
+    {
+      "point": 1,
+      "node_index": 0,
+      "internal_name": "radius_distal",
+      "anatomical_landmark": "Distal radius",
+      "region_group": "Forearm",
+      "anatomical_definition": "Distal radial epiphysis / metaphyseal-epiphyseal junction on the thumb side of the wrist.",
+      "accepted_keypoint_names": ["distal_radius", "radius_distal", "radius_epiphysis", "radius"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 2,
+      "node_index": 1,
+      "internal_name": "ulna_distal",
+      "anatomical_landmark": "Distal ulna",
+      "region_group": "Forearm",
+      "anatomical_definition": "Distal ulnar epiphysis / styloid zone on the little-finger side of the wrist.",
+      "accepted_keypoint_names": ["distal_ulna", "ulna_distal", "ulna_epiphysis", "ulna"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 3,
+      "node_index": 2,
+      "internal_name": "mc1",
+      "anatomical_landmark": "First metacarpal distal epiphysis",
+      "region_group": "Metacarpal",
+      "anatomical_definition": "Distal epiphyseal / head reference location of the first (thumb) metacarpal immediately proximal to MCP1 (distinct from CMC1 base/wrist and thumb proximal phalanx).",
+      "accepted_keypoint_names": ["mc1_distal", "first_metacarpal_distal", "thumb_mc_distal", "mc1_head"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 4,
+      "node_index": 3,
+      "internal_name": "mc3",
+      "anatomical_landmark": "Third metacarpal distal epiphysis",
+      "region_group": "Metacarpal",
+      "anatomical_definition": "Distal epiphyseal head reference location of the third (middle finger) metacarpal immediately proximal to MCP3.",
+      "accepted_keypoint_names": ["mc3_distal", "third_metacarpal_distal", "middle_mc_distal", "mc3_head"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 5,
+      "node_index": 4,
+      "internal_name": "mc5",
+      "anatomical_landmark": "Fifth metacarpal distal epiphysis",
+      "region_group": "Metacarpal",
+      "anatomical_definition": "Distal epiphyseal head reference location of the fifth (little finger) metacarpal immediately proximal to MCP5 (distinct from MC5 base and 5th proximal phalanx).",
+      "accepted_keypoint_names": ["mc5_distal", "fifth_metacarpal_distal", "pinky_mc_distal", "mc5_head"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 6,
+      "node_index": 5,
+      "internal_name": "prox_phalanx_1",
+      "anatomical_landmark": "First proximal phalanx epiphysis",
+      "region_group": "Proximal Phalanx",
+      "anatomical_definition": "Proximal epiphyseal reference location on the first ray (thumb) proximal phalanx distal to MCP1 (on the phalanx bone, not MC1 or joint space).",
+      "accepted_keypoint_names": ["prox_phalanx_1", "thumb_proximal_phalanx", "pp1_epiphysis", "thumb_pp_base"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 7,
+      "node_index": 6,
+      "internal_name": "prox_phalanx_3",
+      "anatomical_landmark": "Third proximal phalanx reference point",
+      "region_group": "Proximal Phalanx",
+      "anatomical_definition": "Proximal epiphyseal reference location on the third (middle) finger proximal phalanx distal to MCP3.",
+      "accepted_keypoint_names": ["prox_phalanx_3", "middle_proximal_phalanx", "pp3_epiphysis", "middle_pp_base"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 8,
+      "node_index": 7,
+      "internal_name": "prox_phalanx_5",
+      "anatomical_landmark": "Fifth proximal phalanx reference point",
+      "region_group": "Proximal Phalanx",
+      "anatomical_definition": "Proximal epiphyseal reference location on the fifth (little) finger proximal phalanx distal to MCP5.",
+      "accepted_keypoint_names": ["prox_phalanx_5", "pinky_proximal_phalanx", "pp5_epiphysis", "pinky_pp_base"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 9,
+      "node_index": 8,
+      "internal_name": "mid_phalanx_3",
+      "anatomical_landmark": "Third middle phalanx reference point",
+      "region_group": "Middle Phalanx",
+      "anatomical_definition": "Proximal epiphyseal reference location on the third (middle) finger middle phalanx distal to PIP3.",
+      "accepted_keypoint_names": ["mid_phalanx_3", "middle_middle_phalanx", "mp3_epiphysis", "middle_mp_base"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 10,
+      "node_index": 9,
+      "internal_name": "mid_phalanx_5",
+      "anatomical_landmark": "Fifth middle phalanx reference point",
+      "region_group": "Middle Phalanx",
+      "anatomical_definition": "Proximal epiphyseal reference location on the fifth (little) finger middle phalanx distal to PIP5.",
+      "accepted_keypoint_names": ["mid_phalanx_5", "pinky_middle_phalanx", "mp5_epiphysis", "pinky_mp_base"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 11,
+      "node_index": 10,
+      "internal_name": "dist_phalanx_1",
+      "anatomical_landmark": "First distal phalanx reference point",
+      "region_group": "Distal Phalanx",
+      "anatomical_definition": "Distal phalanx reference location of the thumb distal to IP1 (inside the distal phalanx, not on proximal phalanx or outside bone).",
+      "accepted_keypoint_names": ["dist_phalanx_1", "thumb_distal_phalanx", "dp1_epiphysis", "thumb_dp_base"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 12,
+      "node_index": 11,
+      "internal_name": "dist_phalanx_3",
+      "anatomical_landmark": "Third distal phalanx reference point",
+      "region_group": "Distal Phalanx",
+      "anatomical_definition": "Distal phalanx reference location of the third (middle) finger distal to DIP3.",
+      "accepted_keypoint_names": ["dist_phalanx_3", "middle_distal_phalanx", "dp3_epiphysis", "middle_dp_base"],
+      "status_without_external_json": "unavailable"
+    },
+    {
+      "point": 13,
+      "node_index": 12,
+      "internal_name": "dist_phalanx_5",
+      "anatomical_landmark": "Fifth distal phalanx reference point",
+      "region_group": "Distal Phalanx",
+      "anatomical_definition": "Distal phalanx reference location of the fifth (little) finger distal to DIP5.",
+      "accepted_keypoint_names": ["dist_phalanx_5", "pinky_distal_phalanx", "dp5_epiphysis", "pinky_dp_base"],
+      "status_without_external_json": "unavailable"
+    }
+  ]
+}

@@ -31,7 +31,11 @@ class AssessmentOut(BaseModel):
 
 class LandmarkCoord(BaseModel):
     node_id: int
+    display_index: int | None = None
     name: str
+    display_name: str | None = None
+    region_group: str | None = None
+    color: str | None = None
     x_norm: float
     y_norm: float
     x_orig_px: float

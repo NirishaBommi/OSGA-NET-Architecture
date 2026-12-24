@@ -27,6 +27,8 @@ def get_args(argv=None):
                    help="shorthand to select one Table V ablation configuration")
     p.add_argument("--heat_mode", default="standard", choices=["standard", "multiscale"],
                    help="landmark heatmap detector architecture (standard=legacy head, multiscale=FPN+CoordConv)")
+    p.add_argument("--landmark_scheme", default="legacy13", choices=["legacy13", "rus13"],
+                   help="13-node anatomical specification (legacy13 or rus13 Tanner-Whitehouse RUS regions)")
     p.add_argument("--stage", default="both", choices=["both", "1", "2"],
                    help="both (default Stage1->Stage2), 1 (Stage 1 only), or 2 (Stage 2 only)")
     p.add_argument("--no_gat", action="store_true"); p.add_argument("--no_film", action="store_true")
@@ -96,16 +98,18 @@ def make_loaders(a):
         trn, val = trn.head(a.max_samples), val.head(a.max_samples)
     src = "none" if (a.model != "osga" or a.no_landmark) else a.landmark_source
     kw = dict(img_size=a.img_size, landmark_source=src, landmark_csv=a.landmark_csv,
-              normalize_orientation=a.normalize_orientation, trim_border=a.trim_border)
+              normalize_orientation=a.normalize_orientation, trim_border=a.trim_border,
+              landmark_scheme=a.landmark_scheme)
+    val_workers = 0 if os.name == "nt" else min(2, a.workers)
     tl = DataLoader(BoneAgeDataset(trn, train=True, **kw), a.batch_size, shuffle=True, num_workers=a.workers,
                     drop_last=len(trn) > a.batch_size, pin_memory=True, persistent_workers=a.workers > 0)
-    vl = DataLoader(BoneAgeDataset(val, train=False, **kw), a.batch_size, shuffle=False, num_workers=min(2, a.workers),
+    vl = DataLoader(BoneAgeDataset(val, train=False, **kw), a.batch_size, shuffle=False, num_workers=val_workers,
                     pin_memory=True)
     return tl, vl, src, proto, {"train": int(len(trn)), "val": int(len(val))}
 
 
 @torch.no_grad()
-def eval_val_loss(model, vl, dev, amp, lam, sigma, stage, kl_weight=1.0, coord_weight=0.0, src="template", img_size=384):
+def eval_val_loss(model, vl, dev, amp, lam, sigma, stage, kl_weight=1.0, coord_weight=0.0, src="template", img_size=384, scheme="legacy13"):
     model.eval()
     run_loss, run_heat, run_main, run_coord, n = 0.0, 0.0, 0.0, 0.0, 0
     pred_coords, gt_coords, gt_valids = [], [], []
@@ -137,6 +141,7 @@ def eval_val_loss(model, vl, dev, amp, lam, sigma, stage, kl_weight=1.0, coord_w
             np.concatenate(gt_valids, axis=0),
             supervision_source="csv",
             image_size=img_size,
+            scheme=scheme,
         )
         if lm_rep.get("anatomical_accuracy_established"):
             out["val_landmark_mre_px"] = lm_rep["mean_radial_error_px"]
@@ -168,6 +173,14 @@ def _write_stage_artifacts(out_dir: str, history: list[dict], best_stage1_mse: f
 def main(argv=None):
     a = get_args(argv)
     os.makedirs(a.out, exist_ok=True)
+    log_path = os.path.join(a.out, "train.log")
+
+    def log_line(msg: str):
+        print(msg, flush=True)
+        with open(log_path, "a", encoding="utf-8") as lf:
+            lf.write(msg + "\n")
+            lf.flush()
+
     random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if dev.type == "cuda":
@@ -178,7 +191,7 @@ def main(argv=None):
     if a.model == "osga":
         mkw.update(use_landmark=not a.no_landmark, use_film=not a.no_film, use_gat=not a.no_gat,
                    ordinal=not a.no_ordinal, use_chron=a.use_chron, detach_roi_coords=a.detach_roi_coords,
-                   heat_mode=a.heat_mode)
+                   heat_mode=a.heat_mode, landmark_scheme=a.landmark_scheme)
     model = build_model(a.model, **mkw).to(dev)
     has_lm = a.model == "osga" and not a.no_landmark and src != "none"
     e1 = a.epochs1 if has_lm else 0
@@ -197,7 +210,13 @@ def main(argv=None):
 
     if a.resume and os.path.exists(last):
         ck = torch.load(last, map_location=dev, weights_only=False)
-        model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); scaler.load_state_dict(ck["scaler"])
+        model.load_state_dict(ck["model"])
+        if ck.get("opt"):
+            opt.load_state_dict(ck["opt"])
+            opt.param_groups[0]["base_lr"] = a.lr * a.backbone_lr_mult
+            opt.param_groups[1]["base_lr"] = a.lr
+        if ck.get("scaler"):
+            scaler.load_state_dict(ck["scaler"])
         st = ck["state"]
         st.setdefault("best_s1_mse", float("inf"))
         print(f"resumed at epoch {st['epoch']}/{E}")
@@ -227,6 +246,7 @@ def main(argv=None):
         "gat_heads": 4 if (a.model == "osga" and not a.no_gat) else 0,
         "num_bins": 228 if (a.model == "osga" and not a.no_ordinal) or a.model == "attn_cnn" else 1,
         "heat_mode": a.heat_mode if (a.model == "osga" and not a.no_landmark) else None,
+        "landmark_scheme": a.landmark_scheme if a.model == "osga" else None,
         "kl_loss_weight": a.kl_weight,
         "heatmap_loss_weight": a.lam if has_lm else 0.0,
         "coord_loss_weight": a.coord_loss_weight if has_lm else 0.0,
@@ -271,7 +291,7 @@ def main(argv=None):
                 run_ae += float((out["pred"].detach() - b["age"]).abs().sum().item())
             n += bs
             if a.log_every and (step % a.log_every == 0 or step == num_batches):
-                print(f"[ep {ep + 1} stg {stage}] step {step}/{num_batches} avg_loss={run / max(1, n):.4f}", flush=True)
+                log_line(f"[ep {ep + 1} stg {stage}] step {step}/{num_batches} avg_loss={run / max(1, n):.4f}")
 
         rec = {
             "epoch": ep + 1,
@@ -286,7 +306,7 @@ def main(argv=None):
 
         v_losses = eval_val_loss(model, vl, dev, a.amp, a.lam, a.sigma, stage,
                                  kl_weight=a.kl_weight, coord_weight=a.coord_loss_weight,
-                                 src=src, img_size=a.img_size)
+                                 src=src, img_size=a.img_size, scheme=a.landmark_scheme)
         rec.update({k: round(float(v), 6) for k, v in v_losses.items()})
 
         if stage == 1:
@@ -336,7 +356,7 @@ def main(argv=None):
 
         rec["sec"] = round(time.time() - t0, 1)
         st["history"].append(rec); st["epoch"] = ep + 1
-        print(json.dumps(rec), flush=True)
+        log_line(json.dumps(rec))
 
         last_payload = {
             "model": model.state_dict(),

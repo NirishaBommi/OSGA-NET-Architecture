@@ -1,0 +1,126 @@
+{
+  "supervision_source": "template (Otsu bounding-box weak prior)",
+  "ground_truth_available": false,
+  "anatomical_accuracy_established": false,
+  "note": "Official RSNA radiographs ship without expert coordinate labels; metrics summarize predicted dispersion and raw peak activations without claiming radiologist-verified localization accuracy.",
+  "samples_exported": 3,
+  "per_landmark": [
+    {
+      "node_id": 0,
+      "internal_name": "radius_distal",
+      "display_name": "Distal Radius",
+      "region_group": "Forearm",
+      "mean_raw_peak_activation": 0.0617,
+      "mean_spatial_std_norm": 0.39632,
+      "mean_readout_weight": 0.078
+    },
+    {
+      "node_id": 1,
+      "internal_name": "ulna_distal",
+      "display_name": "Distal Ulna",
+      "region_group": "Forearm",
+      "mean_raw_peak_activation": 0.1575,
+      "mean_spatial_std_norm": 0.2607,
+      "mean_readout_weight": 0.04446
+    },
+    {
+      "node_id": 2,
+      "internal_name": "carpal_scaphoid_lunate",
+      "display_name": "Scaphoid-Lunate Region",
+      "region_group": "Carpal",
+      "mean_raw_peak_activation": 0.1025,
+      "mean_spatial_std_norm": 0.33958,
+      "mean_readout_weight": 0.07019
+    },
+    {
+      "node_id": 3,
+      "internal_name": "carpal_capitate",
+      "display_name": "Capitate",
+      "region_group": "Carpal",
+      "mean_raw_peak_activation": 0.0938,
+      "mean_spatial_std_norm": 0.38365,
+      "mean_readout_weight": 0.0887
+    },
+    {
+      "node_id": 4,
+      "internal_name": "carpal_hamate",
+      "display_name": "Hamate",
+      "region_group": "Carpal",
+      "mean_raw_peak_activation": 0.0634,
+      "mean_spatial_std_norm": 0.39358,
+      "mean_readout_weight": 0.09308
+    },
+    {
+      "node_id": 5,
+      "internal_name": "carpal_triquetrum",
+      "display_name": "Triquetrum",
+      "region_group": "Carpal",
+      "mean_raw_peak_activation": 0.1409,
+      "mean_spatial_std_norm": 0.30245,
+      "mean_readout_weight": 0.04557
+    },
+    {
+      "node_id": 6,
+      "internal_name": "mc1_epiphysis",
+      "display_name": "First Metacarpal Epiphysis",
+      "region_group": "Metacarpal",
+      "mean_raw_peak_activation": 0.1403,
+      "mean_spatial_std_norm": 0.24886,
+      "mean_readout_weight": 0.09023
+    },
+    {
+      "node_id": 7,
+      "internal_name": "mc2_epiphysis",
+      "display_name": "Second Metacarpal Epiphysis",
+      "region_group": "Metacarpal",
+      "mean_raw_peak_activation": 0.0718,
+      "mean_spatial_std_norm": 0.39387,
+      "mean_readout_weight": 0.09512
+    },
+    {
+      "node_id": 8,
+      "internal_name": "mc3_epiphysis",
+      "display_name": "Third Metacarpal Epiphysis",
+      "region_group": "Metacarpal",
+      "mean_raw_peak_activation": 0.1311,
+      "mean_spatial_std_norm": 0.31639,
+      "mean_readout_weight": 0.10365
+    },
+    {
+      "node_id": 9,
+      "internal_name": "mc4_epiphysis",
+      "display_name": "Fourth Metacarpal Epiphysis",
+      "region_group": "Metacarpal",
+      "mean_raw_peak_activation": 0.1075,
+      "mean_spatial_std_norm": 0.32718,
+      "mean_readout_weight": 0.11755
+    },
+    {
+      "node_id": 10,
+      "internal_name": "mc5_epiphysis",
+      "display_name": "Fifth Metacarpal Epiphysis",
+      "region_group": "Metacarpal",
+      "mean_raw_peak_activation": 0.0931,
+      "mean_spatial_std_norm": 0.3499,
+      "mean_readout_weight": 0.10629
+    },
+    {
+      "node_id": 11,
+      "internal_name": "phalanx_thumb_prox",
+      "display_name": "Thumb Proximal Phalanx",
+      "region_group": "Phalanx",
+      "mean_raw_peak_activation": 0.497,
+      "mean_spatial_std_norm": 0.09601,
+      "mean_readout_weight": 0.02178
+    },
+    {
+      "node_id": 12,
+      "internal_name": "phalanx_mid_prox",
+      "display_name": "Middle Finger Proximal Phalanx",
+      "region_group": "Phalanx",
+      "mean_raw_peak_activation": 0.2666,
+      "mean_spatial_std_norm": 0.22352,
+      "mean_readout_weight": 0.04539
+    }
+  ]
+}

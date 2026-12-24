@@ -1,0 +1,25 @@
+{
+  "run_id": "ablation_osga_full",
+  "split": "test",
+  "split_protocol": "development split - not comparable to Table II",
+  "total_params": 28089666,
+  "trainable_params": 28089666,
+  "inference_ms_per_image": 21.261,
+  "n": 1135,
+  "mae": 6.398602651184351,
+  "rmse": 8.77648733444545,
+  "r2": 0.9547442693621057,
+  "acc_6mo": 58.76651982378854,
+  "acc_12mo": 86.07929515418502,
+  "pearson_r": 0.9772894267397368,
+  "mean_error": -0.5477963384552677,
+  "median_ae": 4.856307983398409,
+  "min_ae": 0.006500244140625,
+  "max_ae": 56.636512756347656,
+  "error_sd": 6.007047031939902,
+  "signed_error_sd": 8.759374926514814,
+  "mae_ci95": [
+    6.077176789313161,
+    6.757075062050168
+  ]
+}
