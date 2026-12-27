@@ -43,14 +43,31 @@ class GATLayer(nn.Module):
         self.norm = nn.LayerNorm(heads * dout)
         self.drop = nn.Dropout(dropout)
 
-    def forward(self, x, adj):                              # x (B,N,din), adj (N,N)
+    def forward(self, x, adj, adj_bias=None):                              # x (B,N,din), adj (N,N)
         B, N, _ = x.shape
         h = self.W(x).view(B, N, self.H, self.F).transpose(1, 2)          # B,H,N,F
         e = (h * self.a_src).sum(-1).unsqueeze(-1) + (h * self.a_dst).sum(-1).unsqueeze(-2)
-        e = F.leaky_relu(e, 0.2).masked_fill(adj.unsqueeze(0).unsqueeze(0) == 0, float("-inf"))
+        e = F.leaky_relu(e, 0.2)
+        if adj_bias is not None:
+            e = e + adj_bias.unsqueeze(0).unsqueeze(0)
+        else:
+            e = e.masked_fill(adj.unsqueeze(0).unsqueeze(0) == 0, float("-inf"))
         a = self.drop(torch.softmax(e, -1))
         out = (a @ h).transpose(1, 2).reshape(B, N, self.H * self.F)
         return self.norm(F.elu(out + self.res(x))), a
+
+
+class GeMPool2d(nn.Module):
+    """Generalized Mean Pooling (p=3 init) for global hand context branch."""
+
+    def __init__(self, p: float = 3.0, eps: float = 1e-6):
+        super().__init__()
+        self.p = nn.Parameter(torch.ones(1) * p)
+        self.eps = eps
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        p = self.p.clamp(1.0, 6.0)
+        return F.avg_pool2d(x.float().clamp(min=self.eps).pow(p), (x.shape[-2], x.shape[-1])).pow(1.0 / p).flatten(1)
 
 
 def _make_coord_grid(B: int, H: int, W: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
@@ -90,21 +107,51 @@ class OSGANet(nn.Module):
     def __init__(self, pretrained=True, use_landmark=True, use_film=True, use_gat=True,
                  ordinal=True, use_chron=False, feat_dim=1280, gat_dim=256, heads=4,
                  num_bins=NUM_BINS, roi_frac=0.17, dropout=0.2, detach_roi_coords=True,
-                 heat_mode: str = "standard", landmark_scheme: str = "legacy13"):
+                 heat_mode: str = "standard", landmark_scheme: str = "legacy13",
+                 use_global_branch: bool = False, global_pool: str = "gem",
+                 pool_source: str = "c5", pool_mode: str = "roi_align",
+                 late_sex_embed: bool = False, learnable_adj_alpha: float = 0.0,
+                 drop_path_rate: float = 0.0):
         super().__init__()
         if heat_mode not in ("standard", "multiscale"):
             raise ValueError(f"Unsupported heat_mode '{heat_mode}'; expected 'standard' or 'multiscale'")
+        if pool_source not in ("c5", "c4"):
+            raise ValueError(f"Unsupported pool_source '{pool_source}'; expected 'c5' or 'c4'")
+        if pool_mode not in ("roi_align", "soft_heatmap"):
+            raise ValueError(f"Unsupported pool_mode '{pool_mode}'; expected 'roi_align' or 'soft_heatmap'")
+        if global_pool not in ("gem", "gap"):
+            raise ValueError(f"Unsupported global_pool '{global_pool}'; expected 'gem' or 'gap'")
         get_landmark_scheme(landmark_scheme)
-        self.cfg = dict(pretrained=pretrained, use_landmark=use_landmark, use_film=use_film, use_gat=use_gat,
-                        ordinal=ordinal, use_chron=use_chron, detach_roi_coords=detach_roi_coords,
-                        heat_mode=heat_mode, landmark_scheme=landmark_scheme)
+        self.cfg = dict(
+            pretrained=pretrained, use_landmark=use_landmark, use_film=use_film, use_gat=use_gat,
+            ordinal=ordinal, use_chron=use_chron, detach_roi_coords=detach_roi_coords,
+            heat_mode=heat_mode, landmark_scheme=landmark_scheme,
+            roi_frac=roi_frac, dropout=dropout,
+            use_global_branch=use_global_branch, global_pool=global_pool,
+            pool_source=pool_source, pool_mode=pool_mode,
+            late_sex_embed=late_sex_embed, learnable_adj_alpha=learnable_adj_alpha,
+            drop_path_rate=drop_path_rate,
+        )
         self.use_landmark, self.use_film, self.use_gat = use_landmark, use_film, use_gat
         self.ordinal, self.use_chron, self.roi_frac = ordinal, use_chron, roi_frac
         self.detach_roi_coords = detach_roi_coords
         self.heat_mode = heat_mode
         self.landmark_scheme = landmark_scheme
+        self.use_global_branch = bool(use_global_branch)
+        self.pool_source = pool_source
+        self.pool_mode = pool_mode
+        self.late_sex_embed = bool(late_sex_embed)
+        self.learnable_adj_alpha = float(learnable_adj_alpha)
         self.backbone = effnet_features(pretrained)
+        if drop_path_rate > 0.0:
+            sd_mods = [m for m in self.backbone.modules() if m.__class__.__name__ == "StochasticDepth"]
+            for i, m in enumerate(sd_mods):
+                m.p = float(drop_path_rate) * (i / max(1, len(sd_mods) - 1))
         D = feat_dim
+        if self.pool_source == "c4":
+            self.c4_proj = nn.Sequential(
+                nn.Conv2d(160, D, 1, bias=False), nn.BatchNorm2d(D), nn.SiLU(True)
+            )
         if use_landmark:
             if heat_mode == "multiscale":
                 self.heat_head = MultiScaleLandmarkHead(c3_ch=64, c4_ch=160, c5_ch=D, num_nodes=NUM_NODES)
@@ -130,8 +177,17 @@ class OSGANet(nn.Module):
             self.gat1 = GATLayer(D, gat_dim, heads)
             self.gat2 = GATLayer(gd, gat_dim, heads)
             self.register_buffer("adj", torch.from_numpy(build_adjacency(landmark_scheme)))
+            if self.learnable_adj_alpha > 0.0:
+                self.adj_res = nn.Parameter(torch.zeros(NUM_NODES, NUM_NODES))
             self.readout = nn.Linear(gd, 1)
         head_in = gd if use_gat else D                              # no_gat pools 13x1280 -> 1280
+        if self.use_global_branch:
+            self.global_pool = GeMPool2d(p=3.0) if global_pool == "gem" else nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten())
+            self.global_proj = nn.Sequential(nn.Linear(D, 512), nn.LayerNorm(512), nn.SiLU(True))
+            head_in += 512
+        if self.late_sex_embed:
+            self.late_sex_proj = nn.Sequential(nn.Linear(1, 64), nn.SiLU(True), nn.Linear(64, 64))
+            head_in += 64
         self.head = nn.Sequential(nn.Linear(head_in, 512), nn.ReLU(True), nn.Dropout(dropout),
                                   nn.Linear(512, num_bins if ordinal else 1))
         self.register_buffer("bins", torch.arange(1, num_bins + 1, dtype=torch.float32))
@@ -173,8 +229,12 @@ class OSGANet(nn.Module):
         return coords, coords_std, entropy, peak_mass
 
     def _extract_backbone_scales(self, img: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor | None]:
-        """Run EfficientNetV2-S stages; collect (c5, c3, c4) when multiscale heat_mode is active."""
-        if not (self.use_landmark and getattr(self, "heat_mode", "standard") == "multiscale"):
+        """Run EfficientNetV2-S stages; collect (c5, c3, c4) when multiscale head or stride-16 pooling is active."""
+        need_scales = (
+            (self.use_landmark and getattr(self, "heat_mode", "standard") == "multiscale")
+            or (getattr(self, "pool_source", "c5") == "c4")
+        )
+        if not need_scales:
             return self.backbone(img), None, None
         x = img
         c3 = c4 = None
@@ -187,7 +247,7 @@ class OSGANet(nn.Module):
         return x, c3, c4
 
     def node_features(self, feat, return_aux: bool = False, c3=None, c4=None):
-        B, D, Hf, Wf = feat.shape
+        B, D, _, _ = feat.shape
         lm_stats = None
         if self.use_landmark:
             if getattr(self, "heat_mode", "standard") == "multiscale" and c3 is not None and c4 is not None:
@@ -204,12 +264,25 @@ class OSGANet(nn.Module):
             heat = None
             coords = self.grid_coords.unsqueeze(0).expand(B, -1, -1)
             c_roi = coords
-        half = self.roi_frac * Wf
-        cx, cy = c_roi[..., 0] * Wf, c_roi[..., 1] * Hf
-        bidx = torch.arange(B, device=feat.device, dtype=torch.float32).view(B, 1).expand(B, NUM_NODES)
-        boxes = torch.stack([bidx, cx - half, cy - half, cx + half, cy + half], -1).reshape(-1, 5)
-        r = roi_align(feat.float(), boxes, output_size=2, spatial_scale=1.0, sampling_ratio=2, aligned=True)
-        nodes = r.mean((2, 3)).view(B, NUM_NODES, D) + self.coord_embed(coords)
+
+        pool_feat = self.c4_proj(c4) if (getattr(self, "pool_source", "c5") == "c4" and c4 is not None) else feat
+        _, _, Hf, Wf = pool_feat.shape
+        if getattr(self, "pool_mode", "roi_align") == "soft_heatmap" and heat is not None:
+            # Paper Sec. III-E: normalized predicted heatmaps act as differentiable soft spatial pooling masks
+            hm_resized = F.interpolate(heat.float(), size=(Hf, Wf), mode="bilinear", align_corners=False)
+            w_flat = torch.softmax(hm_resized.flatten(2) * 10.0, dim=-1)      # B, K, Hf*Wf
+            f_flat = pool_feat.float().flatten(2)                             # B, D, Hf*Wf
+            nodes = torch.einsum("bkn,bdn->bkd", w_flat, f_flat) + self.coord_embed(coords)
+            half = self.roi_frac * Wf
+            cx, cy = c_roi[..., 0] * Wf, c_roi[..., 1] * Hf
+        else:
+            half = self.roi_frac * Wf
+            cx, cy = c_roi[..., 0] * Wf, c_roi[..., 1] * Hf
+            bidx = torch.arange(B, device=pool_feat.device, dtype=torch.float32).view(B, 1).expand(B, NUM_NODES)
+            boxes = torch.stack([bidx, cx - half, cy - half, cx + half, cy + half], -1).reshape(-1, 5)
+            r = roi_align(pool_feat.float(), boxes, output_size=2, spatial_scale=1.0, sampling_ratio=2, aligned=True)
+            nodes = r.mean((2, 3)).view(B, NUM_NODES, D) + self.coord_embed(coords)
+
         aux_boxes = None
         if return_aux:
             aux_boxes = torch.stack([
@@ -245,8 +318,13 @@ class OSGANet(nn.Module):
                 post_film_norm = nodes.norm(dim=-1)
         gat_attns = []
         if self.use_gat:
-            x, a1 = self.gat1(nodes.float(), self.adj)
-            x, a2 = self.gat2(x, self.adj)
+            adj_bias = None
+            if getattr(self, "learnable_adj_alpha", 0.0) > 0.0 and hasattr(self, "adj_res"):
+                # Fixed anatomical adjacency prior + bounded learned residual edge bias
+                base_mask = (self.adj == 0).float() * (-10.0)
+                adj_bias = base_mask + self.learnable_adj_alpha * torch.tanh(self.adj_res)
+            x, a1 = self.gat1(nodes.float(), self.adj, adj_bias=adj_bias)
+            x, a2 = self.gat2(x, self.adj, adj_bias=adj_bias)
             if return_aux:
                 gat_attns = [a1, a2]
             w = torch.softmax(self.readout(x), 1)
@@ -254,7 +332,14 @@ class OSGANet(nn.Module):
         else:
             z = nodes.float().mean(1)
             w = torch.full((nodes.shape[0], nodes.shape[1], 1), 1.0 / nodes.shape[1], device=nodes.device)
-        out = self.head(z)
+        parts_z = [z]
+        if getattr(self, "use_global_branch", False):
+            g_vec = self.global_proj(self.global_pool(feat.float()))
+            parts_z.append(g_vec)
+        if getattr(self, "late_sex_embed", False):
+            parts_z.append(self.late_sex_proj(male.float().unsqueeze(-1)))
+        z_fused = torch.cat(parts_z, dim=-1) if len(parts_z) > 1 else z
+        out = self.head(z_fused)
         res = {"heat": heat, "coords": coords, "node_weights": w.squeeze(-1)}
         if return_aux:
             res["roi_boxes"] = aux_boxes

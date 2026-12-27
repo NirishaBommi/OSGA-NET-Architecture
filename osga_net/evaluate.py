@@ -20,7 +20,8 @@ def detect_split_protocol(splits_df: pd.DataFrame) -> str:
     return "development split - not comparable to Table II"
 
 
-def eval_single_ckpt(ckpt_path: str, df: pd.DataFrame, batch_size: int, workers: int, dev: torch.device, return_meta: bool = False):
+def eval_single_ckpt(ckpt_path: str, df: pd.DataFrame, batch_size: int, workers: int, dev: torch.device,
+                     return_meta: bool = False, tta: str = "none", roi_csv: str | None = None, amp: bool = False):
     ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
     mkw = dict(ck.get("model_kwargs", {}))
     mkw["pretrained"] = False
@@ -28,10 +29,22 @@ def eval_single_ckpt(ckpt_path: str, df: pd.DataFrame, batch_size: int, workers:
     model.load_state_dict(ck["model"])
     total_params = int(sum(p.numel() for p in model.parameters()))
     trainable_params = int(sum(p.numel() for p in model.parameters() if p.requires_grad))
-    dl = DataLoader(BoneAgeDataset(df, img_size=ck["img_size"], train=False, landmark_source="none"),
-                    batch_size, num_workers=workers)
+    pp = dict(ck.get("preprocess_cfg") or {})
+    ds_kw = dict(
+        img_size=ck["img_size"],
+        train=False,
+        landmark_source="none",
+        normalize_orientation=bool(pp.get("normalize_orientation", False)),
+        trim_border=bool(pp.get("trim_border", False)),
+        landmark_scheme=str(pp.get("landmark_scheme", getattr(model, "landmark_scheme", "legacy13"))),
+        roi_csv=roi_csv or pp.get("roi_csv"),
+        use_escobar_crop=bool(pp.get("use_escobar_crop", False)),
+        use_upright_align=bool(pp.get("use_upright_align", False)),
+        contrast_mode=str(pp.get("contrast_mode", "clahe")),
+    )
+    dl = DataLoader(BoneAgeDataset(df, **ds_kw), batch_size, num_workers=workers)
     t0 = time.perf_counter()
-    pred, probs = predict_loader(model, dl, dev, amp=False, return_probs=True)
+    pred, probs = predict_loader(model, dl, dev, amp=amp, return_probs=True, tta=tta)
     eval_sec = float(time.perf_counter() - t0)
     if not return_meta:
         return pred, probs
@@ -41,6 +54,8 @@ def eval_single_ckpt(ckpt_path: str, df: pd.DataFrame, batch_size: int, workers:
         "eval_duration_sec": round(eval_sec, 3),
         "inference_ms_per_image": round((eval_sec * 1000.0) / max(1, len(pred)), 3),
         "landmark_scheme": getattr(model, "landmark_scheme", "legacy13"),
+        "tta": tta,
+        "preprocess_cfg": pp,
     }
 
 
@@ -55,6 +70,10 @@ def main():
     ap.add_argument("--batch_size", type=int, default=32)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--max_samples", type=int, default=0)
+    ap.add_argument("--tta", default="none", choices=["none", "flip", "full"], help="deterministic test-time augmentation")
+    ap.add_argument("--roi_csv", default=None, help="override ROI CSV path from checkpoint preprocess_cfg")
+    ap.add_argument("--amp", action="store_true")
+    ap.add_argument("--out_suffix", default="", help="optional suffix for preds/metrics filenames (e.g. _tta)")
     a = ap.parse_args()
 
     if not a.ckpt and not a.ensemble:
@@ -74,7 +93,8 @@ def main():
         os.makedirs(out, exist_ok=True)
         member_dfs, member_probs, member_metas = [], [], []
         for cp in a.ensemble:
-            mdf, mp, mm = eval_single_ckpt(cp, df, a.batch_size, a.workers, dev, return_meta=True)
+            mdf, mp, mm = eval_single_ckpt(cp, df, a.batch_size, a.workers, dev, return_meta=True,
+                                           tta=a.tta, roi_csv=a.roi_csv, amp=a.amp)
             member_dfs.append(mdf)
             member_metas.append(mm)
             if mp is not None:
@@ -104,9 +124,10 @@ def main():
         pred["variance"] = pred["std"] ** 2
     else:
         out = os.path.dirname(os.path.abspath(a.ckpt))
-        pred, probs, eval_meta = eval_single_ckpt(a.ckpt, df, a.batch_size, a.workers, dev, return_meta=True)
+        pred, probs, eval_meta = eval_single_ckpt(a.ckpt, df, a.batch_size, a.workers, dev, return_meta=True,
+                                                  tta=a.tta, roi_csv=a.roi_csv, amp=a.amp)
 
-    tag = f"fold{a.fold}" if a.fold >= 0 else a.split
+    tag = (f"fold{a.fold}" if a.fold >= 0 else a.split) + str(a.out_suffix or "")
     if probs is not None and len(probs) == len(pred):
         iv = metrics.central_intervals_from_probs(probs)
         for lvl, (lo, hi) in iv.items():

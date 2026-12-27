@@ -1,0 +1,84 @@
+{
+  "source_json": "c:\\Users\\Hemanth\\Downloads\\RSNA_Annotations\\RSNA_Annotations\\RSNA_Anatomical_ROIs_Training.json",
+  "output_csv": "c:\\Users\\Hemanth\\Downloads\\OSGA-NET-Architecture-main\\OSGA-NET-Architecture-main\\osga_net\\data\\escobar_rus13_train.csv",
+  "rows_written": 12611,
+  "per_node_valid_counts": [
+    0,
+    0,
+    12598,
+    0,
+    0,
+    12598,
+    12598,
+    12598,
+    12598,
+    12598,
+    12598,
+    12598,
+    12598
+  ],
+  "source_keypoints_count": 17,
+  "source_keypoint_names": [
+    "f1_0",
+    "f1_1",
+    "f1_2",
+    "f2_0",
+    "f2_1",
+    "f2_2",
+    "f3_0",
+    "f3_1",
+    "f3_2",
+    "f4_0",
+    "f4_1",
+    "f4_2",
+    "f5_0",
+    "f5_1",
+    "f5_2",
+    "anchor_0",
+    "anchor_1"
+  ],
+  "verified_mapped_count": 9,
+  "unavailable_count": 4,
+  "verified": true,
+  "node_to_source_idx": {
+    "2": 14,
+    "5": 13,
+    "6": 8,
+    "7": 2,
+    "8": 7,
+    "9": 1,
+    "10": 12,
+    "11": 6,
+    "12": 0
+  },
+  "unavailable_points": [
+    {
+      "point": 1,
+      "node_index": 0,
+      "internal_name": "radius_distal",
+      "landmark": "Distal radius",
+      "reason": "no_verified_match_in_source_keypoints"
+    },
+    {
+      "point": 2,
+      "node_index": 1,
+      "internal_name": "ulna_distal",
+      "landmark": "Distal ulna",
+      "reason": "no_verified_match_in_source_keypoints"
+    },
+    {
+      "point": 4,
+      "node_index": 3,
+      "internal_name": "mc3",
+      "landmark": "Third metacarpal distal epiphysis",
+      "reason": "no_verified_match_in_source_keypoints"
+    },
+    {
+      "point": 5,
+      "node_index": 4,
+      "internal_name": "mc5",
+      "landmark": "Fifth metacarpal distal epiphysis",
+      "reason": "no_verified_match_in_source_keypoints"
+    }
+  ]
+}

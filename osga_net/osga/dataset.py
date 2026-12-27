@@ -25,8 +25,8 @@ class TransformMeta:
     img_size: int
     inverted_film: bool
     crop_box_px: tuple[int, int, int, int]   # x0, y0, x1, y1 in original image pixels
-    rot_w: int                               # width after crop + discrete rot90
-    rot_h: int                               # height after crop + discrete rot90
+    rot_w: int                               # width after crop + discrete rot90 + optional upright affine
+    rot_h: int                               # height after crop + discrete rot90 + optional upright affine
     rotation_k90: int                        # counter-clockwise 90-deg turns applied
     flipped_lr: bool
     pad_x: int
@@ -36,9 +36,24 @@ class TransformMeta:
     thumb_side: str
     orientation_label: str
     orientation_confidence: float
+    upright_rot_deg: float = 0.0             # continuous upright CCW angle applied inside cropped frame
+    contrast_mode: str = "clahe"
+    roi_source: str = "full"                 # "full" | "otsu" | "escobar_json"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+    def _affine_matrix_crop_to_rot(self) -> tuple[np.ndarray, float, float]:
+        """Return 2x3 forward matrix (crop_after_rot90 -> upright canvas) matching cv2.warpAffine."""
+        x0, y0, x1, y1 = self.crop_box_px
+        cw = float(x1 - x0)
+        ch = float(y1 - y0)
+        k = self.rotation_k90 % 4
+        rw0, rh0 = (ch, cw) if (k % 2 == 1) else (cw, ch)
+        M = cv2.getRotationMatrix2D((rw0 / 2.0, rh0 / 2.0), float(self.upright_rot_deg), 1.0)
+        M[0, 2] += (self.rot_w - rw0) / 2.0
+        M[1, 2] += (self.rot_h - rh0) / 2.0
+        return M, rw0, rh0
 
     def to_original_px(self, coords_norm: np.ndarray) -> np.ndarray:
         """Map normalized model canvas coords (..., 2) in [0,1] -> exact pixel coords (x, y) on original image."""
@@ -51,6 +66,12 @@ class TransformMeta:
         # 2. Invert optional horizontal flip
         if self.flipped_lr:
             x = self.rot_w - x
+        # 2b. Invert continuous upright affine rotation (if applied)
+        if abs(self.upright_rot_deg) > 1e-6:
+            M, _, _ = self._affine_matrix_crop_to_rot()
+            Minv = cv2.invertAffineTransform(M)
+            xy = np.stack([x, y, np.ones_like(x)], axis=1) @ Minv.T
+            x, y = xy[:, 0], xy[:, 1]
         # 3. Invert discrete k*90 deg CCW rotation back to crop frame
         k = self.rotation_k90 % 4
         x0, y0, x1, y1 = self.crop_box_px
@@ -87,11 +108,36 @@ class TransformMeta:
             x, y = cw - x, ch - y
         elif k == 3:
             x, y = ch - y, x
+        if abs(self.upright_rot_deg) > 1e-6:
+            M, _, _ = self._affine_matrix_crop_to_rot()
+            xy = np.stack([x, y, np.ones_like(x)], axis=1) @ M.T
+            x, y = xy[:, 0], xy[:, 1]
         if self.flipped_lr:
             x = self.rot_w - x
         u = (x + self.pad_x) / max(1.0, float(self.side))
         v = (y + self.pad_y) / max(1.0, float(self.side))
         return np.stack([u, v], axis=-1).reshape(orig_shape)
+
+
+def apply_contrast_normalization(gray: np.ndarray, contrast_mode: str = "clahe") -> np.ndarray:
+    """Apply consistent contrast normalization identical across train/val/inference."""
+    mode = str(contrast_mode or "clahe").lower()
+    if mode == "grayscale":
+        return gray.copy()
+    if mode == "clahe":
+        return cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+    if mode in ("percentile_clahe", "gamma_clahe"):
+        lo, hi = np.percentile(gray, (1.0, 99.0))
+        if hi > lo + 1e-3:
+            g = np.clip((gray.astype(np.float32) - lo) / (hi - lo), 0.0, 1.0)
+        else:
+            g = gray.astype(np.float32) / 255.0
+        if mode == "gamma_clahe":
+            # Gentle gamma lift (0.9) improves visibility of low-density pediatric epiphyses/carpals
+            g = np.power(np.clip(g, 0.0, 1.0), 0.9)
+        g8 = np.clip(g * 255.0, 0, 255).astype(np.uint8)
+        return cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(g8)
+    raise ValueError(f"Unsupported contrast_mode '{contrast_mode}'")
 
 
 def preprocess_hand_radiograph(
@@ -101,22 +147,23 @@ def preprocess_hand_radiograph(
     trim_border: bool = False,
     crop_margin: float = 0.05,
     compute_roi_meta: bool = True,
+    roi_box_px: tuple[int, int, int, int] | None = None,
+    upright_rot_deg: float = 0.0,
+    contrast_mode: str = "clahe",
 ) -> tuple[np.ndarray, TransformMeta]:
     """Full hand radiograph preprocessing preserving anatomical proportions and exact coordinate transforms.
 
-    Steps:
-      1. Preserve original (orig_w, orig_h) pixel frame and detect inverted X-ray films.
-      2. Detect hand/wrist ROI and coarse orientation / thumb side (skipped when compute_roi_meta=False).
-      3. Optional background border trimming (preserving generous margin around wrist & fingertips).
-      4. Apply CLAHE contrast enhancement.
-      5. Optional discrete 90/180 deg orientation normalization (when normalize_orientation=True).
-      6. Median-border square padding (no aspect distortion) and resize to (img_size, img_size).
+    Backward compatible with all baseline calls (defaults match legacy CLAHE full-frame square pad).
+    Optional extensions:
+      - roi_box_px: explicit anatomical hand crop (e.g. Escobar-17 box with generous margin)
+      - upright_rot_deg: continuous CCW rotation aligning wrist->middle-finger vertical (canvas-expanded, no clipping)
+      - contrast_mode: "clahe" | "grayscale" | "percentile_clahe" | "gamma_clahe"
     """
     orig_h, orig_w = gray.shape[:2]
     inverted = is_inverted_film(gray)
     work = (255 - gray) if inverted else gray.copy()
 
-    if compute_roi_meta or trim_border or normalize_orientation:
+    if compute_roi_meta or (trim_border and roi_box_px is None) or normalize_orientation:
         roi = detect_hand_roi(work)
         orient = estimate_hand_orientation(work, roi=roi)
     else:
@@ -124,7 +171,15 @@ def preprocess_hand_radiograph(
         orient = {"rotation_k90": 0, "orientation_confidence": 0.0, "thumb_side": "right", "orientation_label": "upright"}
 
     x0, y0, x1, y1 = 0, 0, orig_w, orig_h
-    if trim_border and not roi["fallback_used"]:
+    roi_source = "full"
+    if roi_box_px is not None:
+        rx0, ry0, rx1, ry1 = [int(round(v)) for v in roi_box_px]
+        rx0, ry0 = max(0, rx0), max(0, ry0)
+        rx1, ry1 = min(orig_w, rx1), min(orig_h, ry1)
+        if (rx1 - rx0) >= 64 and (ry1 - ry0) >= 64:
+            x0, y0, x1, y1 = rx0, ry0, rx1, ry1
+            roi_source = "escobar_json"
+    elif trim_border and not roi["fallback_used"]:
         rx0, ry0, rx1, ry1 = roi["bbox"]
         mx = int(round(crop_margin * orig_w))
         my = int(round(crop_margin * orig_h))
@@ -134,19 +189,34 @@ def preprocess_hand_radiograph(
         cy1 = min(orig_h, int(np.ceil(ry1 * orig_h)) + my)
         if (cx1 - cx0) >= 64 and (cy1 - cy0) >= 64:
             x0, y0, x1, y1 = cx0, cy0, cx1, cy1
+            roi_source = "otsu"
 
     cropped = work[y0:y1, x0:x1]
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    g = clahe.apply(cropped)
+    g = apply_contrast_normalization(cropped, contrast_mode=contrast_mode)
 
     rot_k90 = int(orient["rotation_k90"]) if (normalize_orientation and orient["orientation_confidence"] >= 0.45) else 0
     if rot_k90:
         g = np.ascontiguousarray(np.rot90(g, k=rot_k90))
 
-    rot_h, rot_w = g.shape[:2]
-    S = max(rot_h, rot_w)
     border = np.concatenate([g[0], g[-1], g[:, 0], g[:, -1]])
     fill = int(np.median(border))
+
+    deg = float(upright_rot_deg) if np.isfinite(upright_rot_deg) else 0.0
+    # Allow full [-180, 180] rotation when supplied by verified Escobar-17 wrist->middle-finger anchors
+    deg = ((deg + 180.0) % 360.0) - 180.0
+    if abs(deg) > 1e-6:
+        rh0, rw0 = g.shape[:2]
+        rad = np.radians(abs(deg))
+        cos_a, sin_a = abs(np.cos(rad)), abs(np.sin(rad))
+        new_w = int(np.ceil(rw0 * cos_a + rh0 * sin_a))
+        new_h = int(np.ceil(rw0 * sin_a + rh0 * cos_a))
+        M = cv2.getRotationMatrix2D((rw0 / 2.0, rh0 / 2.0), deg, 1.0)
+        M[0, 2] += (new_w - rw0) / 2.0
+        M[1, 2] += (new_h - rh0) / 2.0
+        g = cv2.warpAffine(g, M, (new_w, new_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
+
+    rot_h, rot_w = g.shape[:2]
+    S = max(rot_h, rot_w)
     px, py = (S - rot_w) // 2, (S - rot_h) // 2
     sq = np.full((S, S), fill, np.uint8)
     sq[py:py + rot_h, px:px + rot_w] = g
@@ -169,6 +239,9 @@ def preprocess_hand_radiograph(
         thumb_side=str(orient["thumb_side"]),
         orientation_label=str(orient["orientation_label"]),
         orientation_confidence=float(orient["orientation_confidence"]),
+        upright_rot_deg=round(deg, 4),
+        contrast_mode=str(contrast_mode),
+        roi_source=roi_source,
     )
     return sq, meta
 
@@ -200,7 +273,12 @@ class BoneAgeDataset(Dataset):
     def __init__(self, df: pd.DataFrame, img_size=384, train=False, landmark_source="template",
                  landmark_csv=None, heat_div=8, sigma=1.5,
                  normalize_orientation: bool = False, trim_border: bool = False,
-                 landmark_scheme: str = "legacy13"):
+                 landmark_scheme: str = "legacy13",
+                 roi_csv: str | None = None,
+                 use_escobar_crop: bool = False,
+                 use_upright_align: bool = False,
+                 contrast_mode: str = "clahe",
+                 aug_mode: str = "standard"):
         get_landmark_scheme(landmark_scheme)
         self.df = df.reset_index(drop=True)
         self.img_size, self.train = img_size, train
@@ -211,6 +289,23 @@ class BoneAgeDataset(Dataset):
         self.sigma = sigma
         self.normalize_orientation = normalize_orientation
         self.trim_border = trim_border
+        self.use_escobar_crop = bool(use_escobar_crop)
+        self.use_upright_align = bool(use_upright_align)
+        self.contrast_mode = str(contrast_mode or "clahe")
+        self.aug_mode = str(aug_mode or "standard")
+        self._roi_map: dict[str, dict[str, Any]] = {}
+        if roi_csv:
+            rdf = pd.read_csv(roi_csv)
+            for _, row in rdf.iterrows():
+                rid_raw = str(row["image_id"]).strip()
+                try:
+                    rid_key = str(int(float(rid_raw)))
+                except ValueError:
+                    rid_key = rid_raw
+                self._roi_map[rid_key] = {
+                    "box": (int(row["x0"]), int(row["y0"]), int(row["x1"]), int(row["y1"])) if int(row.get("valid_roi", 0)) == 1 else None,
+                    "upright_rot_deg": float(row["upright_rot_deg"]) if ("upright_rot_deg" in row and not pd.isna(row["upright_rot_deg"])) else 0.0,
+                }
         self._lm_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 
     def __len__(self):
@@ -218,15 +313,23 @@ class BoneAgeDataset(Dataset):
 
     def _augment(self, sq, lm):
         S = self.img_size
+        strong = (self.aug_mode == "strong")
+        # Horizontal flip mirrors left/right PA anatomy consistently (x -> 1 - x keeps radius/thumb node attached to thumb side)
         if np.random.rand() < 0.5:
             sq = cv2.flip(sq, 1)
             if lm is not None:
                 lm = lm.copy()
                 lm[:, 0] = 1.0 - lm[:, 0]
-        ang = np.random.uniform(-15, 15)
-        sc = np.random.uniform(0.9, 1.1)
-        tx, ty = np.random.uniform(-0.05, 0.05, 2) * S
-        M = cv2.getRotationMatrix2D((S / 2, S / 2), ang, sc)
+        ang = np.random.uniform(-20.0, 20.0) if strong else np.random.uniform(-15.0, 15.0)
+        sc = np.random.uniform(0.85, 1.15) if strong else np.random.uniform(0.9, 1.1)
+        tx, ty = np.random.uniform(-0.06 if strong else -0.05, 0.06 if strong else 0.05, 2) * S
+        M = cv2.getRotationMatrix2D((S / 2.0, S / 2.0), ang, sc)
+        if strong:
+            sh = np.random.uniform(-0.08, 0.08)
+            S_mat = np.array([[1.0, sh, -sh * (S / 2.0)], [0.0, 1.0, 0.0]], dtype=np.float64)
+            M3 = np.vstack([M, [0.0, 0.0, 1.0]])
+            S3 = np.vstack([S_mat, [0.0, 0.0, 1.0]])
+            M = (S3 @ M3)[:2, :]
         M[:, 2] += (tx, ty)
         fill = int(np.median(np.concatenate([sq[0], sq[-1], sq[:, 0], sq[:, -1]])))
         sq = cv2.warpAffine(sq, M, (S, S), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
@@ -234,19 +337,40 @@ class BoneAgeDataset(Dataset):
             pts = lm * S
             pts = pts @ M[:, :2].T + M[:, 2]
             lm = pts / S
-        a, b = np.random.uniform(0.85, 1.15), np.random.uniform(-15, 15)
-        sq = np.clip(sq.astype(np.float32) * a + b, 0, 255).astype(np.uint8)
-        return sq, lm
+        a, b = (np.random.uniform(0.80, 1.20), np.random.uniform(-20.0, 20.0)) if strong else (np.random.uniform(0.85, 1.15), np.random.uniform(-15.0, 15.0))
+        out = np.clip(sq.astype(np.float32) * a + b, 0, 255)
+        if strong:
+            if np.random.rand() < 0.5:
+                gamma = np.random.uniform(0.80, 1.25)
+                out = np.power(np.clip(out / 255.0, 0.0, 1.0), gamma) * 255.0
+            if np.random.rand() < 0.35:
+                out = np.clip(out + np.random.normal(0.0, np.random.uniform(1.5, 5.0), out.shape), 0, 255)
+            if np.random.rand() < 0.30:
+                n_holes = np.random.randint(1, 3)
+                for _ in range(n_holes):
+                    hw = np.random.randint(int(0.05 * S), int(0.14 * S))
+                    hh = np.random.randint(int(0.05 * S), int(0.14 * S))
+                    hx = np.random.randint(0, max(1, S - hw))
+                    hy = np.random.randint(0, max(1, S - hh))
+                    out[hy:hy + hh, hx:hx + hw] = fill
+        return out.astype(np.uint8), lm
 
     def __getitem__(self, i):
         r = self.df.iloc[i]
+        sid = str(r["id"])
+        roi_info = self._roi_map.get(sid)
+        roi_box = roi_info["box"] if (self.use_escobar_crop and roi_info) else None
+        upright_deg = float(roi_info["upright_rot_deg"]) if (self.use_upright_align and roi_info) else 0.0
         gray = read_gray(r["path"])
         sq, meta = preprocess_hand_radiograph(
             gray,
             img_size=self.img_size,
             normalize_orientation=self.normalize_orientation,
             trim_border=self.trim_border,
-            compute_roi_meta=(self.normalize_orientation or self.trim_border),
+            compute_roi_meta=(self.normalize_orientation or (self.trim_border and roi_box is None)),
+            roi_box_px=roi_box,
+            upright_rot_deg=upright_deg,
+            contrast_mode=self.contrast_mode,
         )
         lm, valid = None, np.zeros(NUM_NODES, np.float32)
         if self.landmark_source == "csv":

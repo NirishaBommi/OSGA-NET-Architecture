@@ -1,0 +1,22 @@
+{
+  "stage": 1,
+  "epochs_completed": 10,
+  "best_val_heatmap_mse": 5.6e-05,
+  "last_epoch": {
+    "epoch": 10,
+    "stage": 1,
+    "train_loss": 4.6891927679075636e-05,
+    "heatmap_mse": 4.6891927679075636e-05,
+    "kl_loss": 0.0,
+    "age_loss": 0.0,
+    "lr": 7.34152255572697e-06,
+    "val_loss": 5.6e-05,
+    "val_heatmap_mse": 5.6e-05,
+    "val_kl_loss": 0.0,
+    "val_age_loss": 0.0,
+    "val_coord_loss": 0.0,
+    "val_landmark_mre_px": 2.44,
+    "val_landmark_pck05": 99.46,
+    "sec": 443.2
+  }
+}

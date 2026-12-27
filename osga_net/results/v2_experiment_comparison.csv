@@ -1,0 +1,18 @@
+experiment,modification,config_summary,split,seed,training_time_min,checkpoint,val_mae,val_rmse,val_male_mae,val_female_mae,test_mae_dev1135,official_test_200_mae,status,notes
+E0_legacy384,Existing OSGA-Net baseline (legacy13),"384px, template, KL(sigma=6.0), lam=0.3, wd=1e-4, 10+23 ep",dev (10214/1262/1135),42,615.7,runs/ablation_osga_full/best.pt,6.527,10.084,6.318,6.775,6.399,NOT AVAILABLE,Measured (verified on disk)
+E0_rus13,Existing TW-RUS 13 baseline,"384px, multiscale, template, lam=20.0, coord_w=2.5, 4+10 ep",dev (10214/1262/1135),42,139.9,runs/osga_rus13/best.pt,6.745,9.129,6.291,7.283,6.557,NOT AVAILABLE,Measured (verified on disk)
+E0_512,Existing 512px OSGA-Net,"512px, template, KL(sigma=6.0), lam=0.3, bs=6x5, 0+10 ep",dev (10214/1262/1135),42,91.3,runs/osga_full/best.pt,6.454,8.680,6.225,6.725,6.233,NOT AVAILABLE,Measured (SHA256 identical to osga/osga_original)
+E0_512_Cal,E0_512 + val-only Temp Scaling (T=0.7728),"No retrain; T fit on val NLL",dev (10214/1262/1135),42,0.1,runs/osga_full/best.pt,6.417,, , ,6.206,NOT AVAILABLE,Measured (val mce 0.0717->0.0308; test mce 0.0777->0.0437)
+E0_rus13_Cal,E0_rus13 + val-only Temp Scaling (T=0.8689),"No retrain; T fit on val NLL",dev (10214/1262/1135),42,0.1,runs/osga_rus13/best.pt,6.741,,,,6.551,NOT AVAILABLE,Measured (val mce 0.0520->0.0314; test mce 0.0596->0.0396)
+E0_Ens_Cal,base_ensemble + val-only Temp Scaling (T=0.6618),"No retrain; T fit on val NLL",dev (10214/1262/1135),42,0.1,runs/base_ensemble/,6.216,,,,6.017,NOT AVAILABLE,Measured (val mce 0.0895->0.0314; test mce 0.0936->0.0433)
+E1,Anatomical Escobar-17 crop + masked CSV landmarks,"384px, escobar_crop, rus13 csv (9 mapped/4 masked), lam=0.3, wd=0.01",dev (10214/1262/1135),42,,runs/v2_e1_crop/best.pt,,,,,,NOT AVAILABLE,PENDING (run via scripts/run_v2_kaggle_colab.sh)
+E2,Upright orientation normalization,"E1 + upright_align (anchor_1->f3_0 vertical, full [-180,180] deg)",dev (10214/1262/1135),42,,runs/v2_e2_upright/best.pt,,,,,,NOT AVAILABLE,PENDING
+E3,512x512 resolution,"E2 + 512x512 aspect-preserving square pad",dev (10214/1262/1135),42,,runs/v2_e3_512/best.pt,,,,,,NOT AVAILABLE,PENDING
+E4,Hybrid KL + SmoothL1 expected-age loss,"E3 + age_loss_weight=0.5 (smooth_l1, beta=2.0)",dev (10214/1262/1135),42,,runs/v2_e4_hybrid_loss/best.pt,,,,,,NOT AVAILABLE,PENDING
+E5,Gaussian target width ablation,"E4 with sigma=2.5 vs 4.0 vs 6.0",dev (10214/1262/1135),42,,runs/v2_e5_sigma*/best.pt,,,,,,NOT AVAILABLE,PENDING
+E6,Global/local feature fusion,"E4 + global GeM branch fused with GAT readout",dev (10214/1262/1135),42,,runs/v2_e6_global_local/best.pt,,,,,,NOT AVAILABLE,PENDING
+E7,Higher-res stride-16 soft heatmap pooling,"E6 + pool_source=c4 + pool_mode=soft_heatmap",dev (10214/1262/1135),42,,runs/v2_e7_c4_softpool/best.pt,,,,,,NOT AVAILABLE,PENDING
+E8,Improved regularization,"E7 + strong aug + DropPath=0.15 + EMA=0.999 + warmup=3 + late sex + pct_clahe",dev (10214/1262/1135),42,,runs/v2_e8_reg_full/best.pt,,,,,,NOT AVAILABLE,PENDING
+E9_E0_flip,Deterministic flip TTA on existing E0_512 (val check),"tta=flip on runs/osga_full/best.pt",dev (val n=1262),42,0.8,runs/osga_full/best.pt,6.424,8.606,6.179,6.714,,NOT AVAILABLE,Measured (val -0.030 MAE vs 6.454; RMSE -0.074)
+E9,Test-time augmentation on E8,"E8 + flip/full TTA (val-selected)",dev (10214/1262/1135),42,,runs/v2_e8_reg_full/best.pt,,,,,,NOT AVAILABLE,PENDING
+E10,Five-fold CV ensemble + post-hoc val calibration,"5 folds of E8 + SLSQP val weights + Temp scaling + sex bias",dev (10214/1262/1135),42-46,,runs/v2_e10_ensemble/,,,,,,NOT AVAILABLE,PENDING

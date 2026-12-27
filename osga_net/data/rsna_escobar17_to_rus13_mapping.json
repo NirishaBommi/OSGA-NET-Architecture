@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.1",
+  "dataset": "RSNA Pediatric Bone Age (Escobar et al. 2019 / Uniandes Keypoint Archive)",
+  "source_citation": "M. Escobar et al., 'Hand pose estimation for pediatric bone age assessment,' MICCAI 2019 [20]",
+  "target_scheme": "rus13",
+  "source_json_inspection": {
+    "source_json_found_on_disk": true,
+    "source_directory": "c:\\Users\\Hemanth\\Downloads\\RSNA_Annotations\\RSNA_Annotations",
+    "files_inspected": [
+      "RSNA_Anatomical_ROIs_Training.json (12,611 images, 12,611 annotations, 12,611 matching PNGs)",
+      "RSNA_Anatomical_ROIs_Validation.json (1,425 images, 0 matching PNGs on disk)",
+      "RSNA_Anatomical_ROIs_Testing.json (200 images, 200 matching PNGs, Boneage labels absent)"
+    ],
+    "source_keypoints_17": [
+      "f1_0 (little/5th DIP joint / DP5 base)",
+      "f1_1 (little/5th PIP joint / MP5 base)",
+      "f1_2 (little/5th MCP joint)",
+      "f2_0 (ring/4th DIP joint)",
+      "f2_1 (ring/4th PIP joint)",
+      "f2_2 (ring/4th MCP joint)",
+      "f3_0 (middle/3rd DIP joint / DP3 base)",
+      "f3_1 (middle/3rd PIP joint / MP3 base)",
+      "f3_2 (middle/3rd MCP joint)",
+      "f4_0 (index/2nd DIP joint)",
+      "f4_1 (index/2nd PIP joint)",
+      "f4_2 (index/2nd MCP joint)",
+      "f5_0 (thumb/1st IP joint / DP1 base)",
+      "f5_1 (thumb/1st MCP joint / PP1 base)",
+      "f5_2 (thumb/1st CMC joint / MC1 proximal epiphysis)",
+      "anchor_0 (single central carpal anchor; NOT 4 separate carpals)",
+      "anchor_1 (single distal radioulnar gap midpoint; NOT separate radius/ulna)"
+    ],
+    "verification_method": "Visual inspection across 5 pediatric-to-adolescent RSNA training radiographs (3146, 8050, 10588, 11225, 14686) plus automated bounds/visibility check.",
+    "paper_carpal_discrepancy": "Paper Sec. IV-B/IV-L mentions 4 carpal clusters, whereas Escobar-17 provides only 1 central carpal anchor (anchor_0) and active osga_rus13 uses TW-RUS 13 (0 carpals). Unavailable/unseparated channels are masked v=0 rather than fabricated or duplicated."
+  },
+  "conversion_rules": {
+    "require_named_keypoints": true,
+    "reject_blind_index_assumption": true,
+    "treat_visibility_zero_as_missing": true,
+    "missing_value_representation": "NaN (normalized coord) and v=0 (excluded from loss)",
+    "forbid_cross_channel_copying": true
+  },
+  "target_landmarks": [
+    {
+      "point": 1,
+      "node_index": 0,
+      "internal_name": "radius_distal",
+      "anatomical_landmark": "Distal radius",
+      "region_group": "Forearm",
+      "accepted_keypoint_names": [],
+      "mapping_status": "unavailable",
+      "reason": "Escobar-17 provides only anchor_1 at the distal radioulnar midpoint, not a separate distal radial epiphysis. Masked v=0."
+    },
+    {
+      "point": 2,
+      "node_index": 1,
+      "internal_name": "ulna_distal",
+      "anatomical_landmark": "Distal ulna",
+      "region_group": "Forearm",
+      "accepted_keypoint_names": [],
+      "mapping_status": "unavailable",
+      "reason": "Escobar-17 provides only anchor_1 at the distal radioulnar midpoint, not a separate distal ulnar epiphysis. Masked v=0."
+    },
+    {
+      "point": 3,
+      "node_index": 2,
+      "internal_name": "mc1",
+      "anatomical_landmark": "First metacarpal proximal epiphysis (CMC1)",
+      "region_group": "Metacarpal",
+      "accepted_keypoint_names": ["f5_2"],
+      "mapping_status": "verified_direct",
+      "reason": "Matches TW-RUS anatomical diagram point 3 (1st metacarpal epiphysis is anatomically proximal at CMC1)."
+    },
+    {
+      "point": 4,
+      "node_index": 3,
+      "internal_name": "mc3",
+      "anatomical_landmark": "Third metacarpal distal epiphysis",
+      "region_group": "Metacarpal",
+      "accepted_keypoint_names": [],
+      "mapping_status": "unavailable_shared",
+      "reason": "Escobar-17 places a single joint keypoint f3_2 at MCP3, shared with Point 7 (prox_phalanx_3). Masked v=0 to avoid cross-channel coordinate duplication."
+    },
+    {
+      "point": 5,
+      "node_index": 4,
+      "internal_name": "mc5",
+      "anatomical_landmark": "Fifth metacarpal distal epiphysis",
+      "region_group": "Metacarpal",
+      "accepted_keypoint_names": [],
+      "mapping_status": "unavailable_shared",
+      "reason": "Escobar-17 places a single joint keypoint f1_2 at MCP5, shared with Point 8 (prox_phalanx_5). Masked v=0 to avoid cross-channel coordinate duplication."
+    },
+    {
+      "point": 6,
+      "node_index": 5,
+      "internal_name": "prox_phalanx_1",
+      "anatomical_landmark": "First proximal phalanx epiphysis",
+      "region_group": "Proximal Phalanx",
+      "accepted_keypoint_names": ["f5_1"],
+      "mapping_status": "verified_direct"
+    },
+    {
+      "point": 7,
+      "node_index": 6,
+      "internal_name": "prox_phalanx_3",
+      "anatomical_landmark": "Third proximal phalanx reference point",
+      "region_group": "Proximal Phalanx",
+      "accepted_keypoint_names": ["f3_2"],
+      "mapping_status": "verified_direct"
+    },
+    {
+      "point": 8,
+      "node_index": 7,
+      "internal_name": "prox_phalanx_5",
+      "anatomical_landmark": "Fifth proximal phalanx reference point",
+      "region_group": "Proximal Phalanx",
+      "accepted_keypoint_names": ["f1_2"],
+      "mapping_status": "verified_direct"
+    },
+    {
+      "point": 9,
+      "node_index": 8,
+      "internal_name": "mid_phalanx_3",
+      "anatomical_landmark": "Third middle phalanx reference point",
+      "region_group": "Middle Phalanx",
+      "accepted_keypoint_names": ["f3_1"],
+      "mapping_status": "verified_direct"
+    },
+    {
+      "point": 10,
+      "node_index": 9,
+      "internal_name": "mid_phalanx_5",
+      "anatomical_landmark": "Fifth middle phalanx reference point",
+      "region_group": "Middle Phalanx",
+      "accepted_keypoint_names": ["f1_1"],
+      "mapping_status": "verified_direct"
+    },
+    {
+      "point": 11,
+      "node_index": 10,
+      "internal_name": "dist_phalanx_1",
+      "anatomical_landmark": "First distal phalanx reference point",
+      "region_group": "Distal Phalanx",
+      "accepted_keypoint_names": ["f5_0"],
+      "mapping_status": "verified_direct"
+    },
+    {
+      "point": 12,
+      "node_index": 11,
+      "internal_name": "dist_phalanx_3",
+      "anatomical_landmark": "Third distal phalanx reference point",
+      "region_group": "Distal Phalanx",
+      "accepted_keypoint_names": ["f3_0"],
+      "mapping_status": "verified_direct"
+    },
+    {
+      "point": 13,
+      "node_index": 12,
+      "internal_name": "dist_phalanx_5",
+      "anatomical_landmark": "Fifth distal phalanx reference point",
+      "region_group": "Distal Phalanx",
+      "accepted_keypoint_names": ["f1_0"],
+      "mapping_status": "verified_direct"
+    }
+  ]
+}
