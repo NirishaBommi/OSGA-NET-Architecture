@@ -267,9 +267,11 @@ export const TrainingPanels: React.FC<StagePanelProps> = ({ mode, activeRunId })
             <label className="block font-bold text-[#8c98ad] mb-1">{mode === "stage1" ? "Resume From" : "Init Stage 1/2 Ckpt"}</label>
             <select value={initCkpt} onChange={(e) => setInitCkpt(e.target.value)} className="w-full px-2 py-1.5 rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-white dark:bg-slate-800">
               <option value="">ImageNet Fresh</option>
-              {(ckptsData?.checkpoints || []).map((c: any) => (
-                <option key={c.path} value={c.path}>{c.label}</option>
-              ))}
+              {(ckptsData?.checkpoints || [])
+                .filter((c: any) => c.run_id === "osga_full")
+                .map((c: any) => (
+                  <option key={c.path} value={c.path}>{c.label}</option>
+                ))}
             </select>
           </div>
         </div>

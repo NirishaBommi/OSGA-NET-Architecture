@@ -40,6 +40,10 @@ class LandmarkCoord(BaseModel):
     y_norm: float
     x_orig_px: float
     y_orig_px: float
+    in_bounds: bool | None = None
+    spatial_std_norm: float | None = None
+    entropy_norm: float | None = None
+    raw_peak_activation: float | None = None
 
 
 class RegionBox(BaseModel):
@@ -63,6 +67,10 @@ class PredictionResultSchema(BaseModel):
     film: dict | None = None
     timing_ms: float
     limitations: list[str]
+    quality_control: dict | None = None
+    transform_meta: dict | None = None
+    landmark_scheme: str | None = None
+    display_index_base: int | None = None
 
 
 class DirectAssessmentResponse(BaseModel):

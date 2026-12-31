@@ -137,6 +137,22 @@ def apply_contrast_normalization(gray: np.ndarray, contrast_mode: str = "clahe")
             g = np.power(np.clip(g, 0.0, 1.0), 0.9)
         g8 = np.clip(g * 255.0, 0, 255).astype(np.uint8)
         return cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(g8)
+    if mode == "multi_window3":
+        # 3-channel informative radiograph input [H, W, 3]:
+        #   Ch0 (R): percentile-clipped linear bone/soft-tissue window (1-99%)
+        #   Ch1 (G): CLAHE local contrast enhancement (clipLimit=2.0, 8x8)
+        #   Ch2 (B): gamma-lifted (0.85) + mild unsharp edge view for pediatric epiphyses/physis
+        lo, hi = np.percentile(gray, (1.0, 99.0))
+        if hi > lo + 1e-3:
+            lin = np.clip((gray.astype(np.float32) - lo) / (hi - lo), 0.0, 1.0)
+        else:
+            lin = gray.astype(np.float32) / 255.0
+        ch_raw = np.clip(lin * 255.0, 0, 255).astype(np.uint8)
+        ch_clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+        gam = np.power(np.clip(lin, 0.0, 1.0), 0.85) * 255.0
+        blur = cv2.GaussianBlur(gam, (0, 0), sigmaX=1.5)
+        ch_edge = np.clip(1.4 * gam - 0.4 * blur, 0, 255).astype(np.uint8)
+        return np.stack([ch_raw, ch_clahe, ch_edge], axis=-1)
     raise ValueError(f"Unsupported contrast_mode '{contrast_mode}'")
 
 
@@ -198,8 +214,13 @@ def preprocess_hand_radiograph(
     if rot_k90:
         g = np.ascontiguousarray(np.rot90(g, k=rot_k90))
 
-    border = np.concatenate([g[0], g[-1], g[:, 0], g[:, -1]])
-    fill = int(np.median(border))
+    border = np.concatenate([g[0], g[-1], g[:, 0], g[:, -1]], axis=0)
+    if g.ndim == 3:
+        fill_arr = np.median(border, axis=0).astype(np.uint8)
+        fill_val = tuple(int(v) for v in fill_arr)
+    else:
+        fill_arr = None
+        fill_val = int(np.median(border))
 
     deg = float(upright_rot_deg) if np.isfinite(upright_rot_deg) else 0.0
     # Allow full [-180, 180] rotation when supplied by verified Escobar-17 wrist->middle-finger anchors
@@ -213,12 +234,16 @@ def preprocess_hand_radiograph(
         M = cv2.getRotationMatrix2D((rw0 / 2.0, rh0 / 2.0), deg, 1.0)
         M[0, 2] += (new_w - rw0) / 2.0
         M[1, 2] += (new_h - rh0) / 2.0
-        g = cv2.warpAffine(g, M, (new_w, new_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
+        g = cv2.warpAffine(g, M, (new_w, new_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=fill_val)
 
     rot_h, rot_w = g.shape[:2]
     S = max(rot_h, rot_w)
     px, py = (S - rot_w) // 2, (S - rot_h) // 2
-    sq = np.full((S, S), fill, np.uint8)
+    if g.ndim == 3:
+        sq = np.empty((S, S, g.shape[2]), np.uint8)
+        sq[:, :] = fill_arr
+    else:
+        sq = np.full((S, S), fill_val, np.uint8)
     sq[py:py + rot_h, px:px + rot_w] = g
     sq = cv2.resize(sq, (img_size, img_size), interpolation=cv2.INTER_AREA if S > img_size else cv2.INTER_LINEAR)
 
@@ -254,7 +279,10 @@ def prepare_image(gray: np.ndarray, img_size: int):
 
 
 def to_tensor(sq: np.ndarray) -> torch.Tensor:
-    x = np.repeat(sq[..., None], 3, axis=2).astype(np.float32) / 255.0
+    if sq.ndim == 2:
+        x = np.repeat(sq[..., None], 3, axis=2).astype(np.float32) / 255.0
+    else:
+        x = sq.astype(np.float32) / 255.0
     x = (x - MEAN) / STD
     return torch.from_numpy(x.transpose(2, 0, 1).copy())
 
@@ -331,8 +359,14 @@ class BoneAgeDataset(Dataset):
             S3 = np.vstack([S_mat, [0.0, 0.0, 1.0]])
             M = (S3 @ M3)[:2, :]
         M[:, 2] += (tx, ty)
-        fill = int(np.median(np.concatenate([sq[0], sq[-1], sq[:, 0], sq[:, -1]])))
-        sq = cv2.warpAffine(sq, M, (S, S), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
+        border_aug = np.concatenate([sq[0], sq[-1], sq[:, 0], sq[:, -1]], axis=0)
+        if sq.ndim == 3:
+            fill_arr = np.median(border_aug, axis=0).astype(np.uint8)
+            fill_val = tuple(int(v) for v in fill_arr)
+        else:
+            fill_arr = None
+            fill_val = int(np.median(border_aug))
+        sq = cv2.warpAffine(sq, M, (S, S), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=fill_val)
         if lm is not None:
             pts = lm * S
             pts = pts @ M[:, :2].T + M[:, 2]
@@ -352,7 +386,7 @@ class BoneAgeDataset(Dataset):
                     hh = np.random.randint(int(0.05 * S), int(0.14 * S))
                     hx = np.random.randint(0, max(1, S - hw))
                     hy = np.random.randint(0, max(1, S - hh))
-                    out[hy:hy + hh, hx:hx + hw] = fill
+                    out[hy:hy + hh, hx:hx + hw] = fill_arr if fill_arr is not None else fill_val
         return out.astype(np.uint8), lm
 
     def __getitem__(self, i):
@@ -394,8 +428,9 @@ class BoneAgeDataset(Dataset):
                     int(round((meta.pad_x + meta.rot_w) * sc)),
                     int(round((meta.pad_y + meta.rot_h) * sc)),
                 )
+                sq_gray = sq[..., 1] if sq.ndim == 3 else sq
                 lm_c, lm_meta = template_landmarks_with_meta(
-                    sq, scheme=self.landmark_scheme, crop_pad_box=crop_box,
+                    sq_gray, scheme=self.landmark_scheme, crop_pad_box=crop_box,
                 )
                 v_c = np.asarray(lm_meta.get("valid_mask", [True] * NUM_NODES), dtype=np.float32)
                 cached = (lm_c.copy(), v_c.copy())

@@ -34,8 +34,8 @@ class Settings(BaseSettings):
         default_factory=lambda: os.environ.get(
             "CKPT_PATH",
             str(
-                (BASE_DIR / "runs" / "osga_rus13" / "best.pt")
-                if (BASE_DIR / "runs" / "osga_rus13" / "best.pt").exists()
+                (BASE_DIR / "runs" / "osga_full" / "best.pt")
+                if (BASE_DIR / "runs" / "osga_full" / "best.pt").exists()
                 else (BASE_DIR / "runs" / "osga" / "best.pt")
             ),
         )

@@ -94,6 +94,10 @@ export interface LandmarkCoord {
   y_norm: number;
   x_orig_px: number;
   y_orig_px: number;
+  in_bounds?: boolean | null;
+  spatial_std_norm?: number | null;
+  entropy_norm?: number | null;
+  raw_peak_activation?: number | null;
 }
 
 export interface RegionBox {
@@ -114,6 +118,7 @@ export interface PredictionResult {
     name: string;
     version: string;
     checkpoint_id: string | null;
+    checkpoint_path?: string | null;
     img_size: number;
   };
   input: {
@@ -162,6 +167,35 @@ export interface PredictionResult {
   } | null;
   timing_ms: number;
   limitations: string[];
+  quality_control?: {
+    status: "pass" | "review_required" | "fail" | string;
+    needs_review: boolean;
+    issues: Array<{
+      code: string;
+      severity: "fail" | "review" | string;
+      message: string;
+      node_indices: number[];
+    }>;
+    checks: Record<string, boolean>;
+    orientation?: Record<string, any>;
+  } | null;
+  transform_meta?: {
+    orig_w: number;
+    orig_h: number;
+    img_size: number;
+    pad_x: number;
+    pad_y: number;
+    rot_w: number;
+    rot_h: number;
+    side: number;
+    rotation_k90?: number;
+    upright_rot_deg?: number;
+    flipped_lr?: boolean;
+    roi_source?: string;
+    crop_box_px?: [number, number, number, number];
+  } | null;
+  landmark_scheme?: string | null;
+  display_index_base?: number | null;
 }
 
 export interface EvaluationResponse {

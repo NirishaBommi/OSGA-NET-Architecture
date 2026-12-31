@@ -71,7 +71,6 @@ export const DatasetExplorerPanel: React.FC<Props> = ({ onSelectForXai }) => {
         <div>
           <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / RSNA Dataset</div>
           <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1 tracking-tight">Dataset Explorer & Integrity</h1>
-          <p className="text-xs text-[#8c98ad] mt-1">Manifest-verified RSNA radiographs, preprocessing checks, and stratified cohort distributions.</p>
         </div>
         <button
           type="button"

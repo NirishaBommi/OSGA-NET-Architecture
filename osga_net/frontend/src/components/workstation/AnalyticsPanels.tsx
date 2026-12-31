@@ -125,7 +125,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
           <div>
             <div className="text-xs font-bold text-[#7e8a9f] uppercase tracking-wider">OSGA-Net / Evaluation · {activeRunId}</div>
             <h1 className="text-2xl font-extrabold text-[#1a253c] dark:text-slate-100 mt-1">Model Evaluation & Residuals</h1>
-            <p className="text-xs text-[#8c98ad] mt-1">{evalData?.split_protocol || "development split"} · Evaluated strictly without test-set model selection.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {splitBadge}
@@ -469,27 +468,6 @@ export const AnalyticsPanels: React.FC<Props> = ({ mode, activeRunId, split, onS
             </div>
           </div>
         </div>
-
-        {levels.length > 0 && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 overflow-x-auto">
-            <table className="w-full text-xs text-left font-mono">
-              <thead className="text-[10px] uppercase text-[#8c98ad] border-b border-[#e9edf5] dark:border-slate-800">
-                <tr><th className="py-2">Expected</th><th>Observed</th><th>Abs Gap</th><th>Signed Gap</th><th>Mean Width</th></tr>
-              </thead>
-              <tbody className="divide-y divide-[#f1f5f9] dark:divide-slate-800">
-                {levels.map((l: any) => (
-                  <tr key={l.expected_pct}>
-                    <td className="py-2 font-bold">{l.expected_pct}%</td>
-                    <td>{l.observed_pct}%</td>
-                    <td>{(l.calibration_error * 100).toFixed(2)}%</td>
-                    <td>{l.signed_coverage_gap >= 0 ? "+" : ""}{(l.signed_coverage_gap * 100).toFixed(2)}%</td>
-                    <td>{l.mean_interval_width_months} mo</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
 
         {preds.some((p: any) => p.std > 0) && (
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#e9edf5] dark:border-slate-800 overflow-x-auto space-y-2">

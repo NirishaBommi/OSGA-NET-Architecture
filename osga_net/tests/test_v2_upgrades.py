@@ -125,3 +125,91 @@ def test_posthoc_calibration_and_ensemble_math():
     p2 = y + rng.normal(0, 12.0, len(y))
     w = optimize_ensemble_weights([p1, p2], y)
     assert np.isclose(w.sum(), 1.0) and w[0] > w[1]
+
+
+def test_kl_gradient_isolated_from_heat_head_when_detached():
+    """Verify KL loss produces ZERO gradient on heat_head while remaining active on coord_embed & backbone."""
+    m = OSGANet(pretrained=False, heat_mode="multiscale", landmark_scheme="rus13", detach_roi_coords=True)
+    m.train()
+    x = torch.randn(2, 3, 384, 384)
+    male = torch.tensor([0.0, 1.0])
+    out = m(x, male)
+    kl = torch.nn.functional.kl_div(torch.nn.functional.log_softmax(out["logits"], -1), torch.full_like(out["logits"], 1.0 / 228.0), reduction="batchmean")
+    g_hh = torch.autograd.grad(kl, list(m.heat_head.parameters()), retain_graph=True, allow_unused=True)
+    g_ce = torch.autograd.grad(kl, list(m.coord_embed.parameters()), retain_graph=True, allow_unused=True)
+    g_bb = torch.autograd.grad(kl, list(m.backbone.parameters()), retain_graph=False, allow_unused=True)
+    assert all(g is None or float(g.abs().max()) == 0.0 for g in g_hh)
+    assert any(g is not None and float(g.abs().max()) > 0.0 for g in g_ce)
+    assert any(g is not None and float(g.abs().max()) > 0.0 for g in g_bb)
+
+
+def test_soft_heatmap_kl_isolation_and_sum_hw_ref48():
+    """Phase 3 & 5 checks: detach_soft_heatmap stops KL->heat_head leak; sum_hw_ref48 scales across 48/64 grids."""
+    for det_flag, expect_zero in [(True, True), (False, False)]:
+        m = OSGANet(
+            pretrained=False, heat_mode="multiscale", landmark_scheme="rus13",
+            detach_roi_coords=True, detach_soft_heatmap=det_flag,
+            pool_source="c4", pool_mode="soft_heatmap", roi_frac=0.09,
+        )
+        m.train()
+        out = m(torch.randn(2, 3, 384, 384), torch.tensor([0.0, 1.0]))
+        kl = torch.nn.functional.kl_div(
+            torch.nn.functional.log_softmax(out["logits"], -1),
+            torch.full_like(out["logits"], 1.0 / 228.0), reduction="batchmean",
+        )
+        g_hh = torch.autograd.grad(kl, list(m.heat_head.parameters()), retain_graph=False, allow_unused=True)
+        has_nonzero = any(g is not None and float(g.abs().max()) > 0.0 for g in g_hh)
+        assert has_nonzero == (not expect_zero)
+
+    from osga.losses import heatmap_loss
+    h48 = torch.zeros(2, 13, 48, 48); t48 = torch.ones_like(h48)
+    h64 = torch.zeros(2, 13, 64, 64); t64 = torch.ones_like(h64)
+    v = torch.ones(2, 13)
+    l48 = heatmap_loss(h48, t48, v, norm="sum_hw_ref48")
+    l64 = heatmap_loss(h64, t64, v, norm="sum_hw_ref48")
+    assert torch.isclose(l48, l64, rtol=1e-5)
+    assert torch.isclose(l48, torch.tensor(48.0 * 48.0), rtol=1e-5)
+
+
+def test_multi_window3_emd_adaptive_sigma_and_backbones():
+    """Verify new MAE-reduction upgrades: 3-ch multi_window3, EMD loss, adaptive sigma, sex residual, and multi-backbone."""
+    from osga.dataset import to_tensor
+    from osga.losses import soft_labels_adaptive, emd_ordinal_loss
+
+    gray = np.linspace(0, 255, 256 * 256, dtype=np.uint8).reshape(256, 256)
+    mw = apply_contrast_normalization(gray, "multi_window3")
+    assert mw.shape == (256, 256, 3) and mw.dtype == np.uint8
+    sq, meta = preprocess_hand_radiograph(gray, img_size=256, contrast_mode="multi_window3", compute_roi_meta=False)
+    assert sq.shape == (256, 256, 3)
+    t = to_tensor(sq)
+    assert t.shape == (3, 256, 256) and torch.isfinite(t).all()
+
+    bins = torch.arange(1, 229, dtype=torch.float32)
+    sl_a = soft_labels_adaptive(torch.tensor([12.0, 200.0]), bins, sigma_min=2.5, sigma_max=6.0)
+    assert sl_a.shape == (2, 228) and torch.allclose(sl_a.sum(1), torch.ones(2), atol=1e-5)
+    # Infant target should be strictly sharper (higher peak prob) than adolescent target
+    assert float(sl_a[0].max()) > float(sl_a[1].max())
+    logits = torch.randn(2, 228, requires_grad=True)
+    emd = emd_ordinal_loss(logits, sl_a)
+    assert float(emd.item()) > 0.0
+    emd.backward()
+    assert logits.grad is not None and torch.isfinite(logits.grad).all()
+
+    for bb in ("effnetv2_m", "convnext_small"):
+        m = OSGANet(
+            pretrained=False, backbone_name=bb, heat_mode="multiscale",
+            landmark_scheme="rus13", detach_roi_coords=True, detach_soft_heatmap=True,
+            use_global_branch=True, global_pool="gem", use_sex_residual_head=True,
+        )
+        m.train()
+        out = m(torch.randn(2, 3, 256, 256), torch.tensor([0.0, 1.0]))
+        assert out["logits"].shape == (2, 228) and out["heat"].shape == (2, 13, 32, 32)
+        assert "sex_residual_months" in out and torch.isfinite(out["pred"]).all()
+        kl = torch.nn.functional.kl_div(
+            torch.nn.functional.log_softmax(out["logits"], -1), sl_a, reduction="batchmean",
+        )
+        g_hh = torch.autograd.grad(kl, list(m.heat_head.parameters()), allow_unused=True)
+        assert all(g is None or float(g.abs().max()) == 0.0 for g in g_hh)
+
+
+

@@ -201,36 +201,53 @@ class TrainingManager:
 
     def get_checkpoints(self, include_all_runs: bool = False) -> list[dict[str, Any]]:
         ckpts = []
+        runs_root = Path(settings.RUNS_DIR).resolve()
+        repo_root = runs_root.parent
         target_dirs = [self.out_dir]
-        if include_all_runs:
-            runs_root = Path(settings.RUNS_DIR)
-            if runs_root.is_dir():
-                target_dirs = sorted([d for d in runs_root.iterdir() if d.is_dir()], key=lambda x: x.name)
+        if include_all_runs and runs_root.is_dir():
+            target_dirs = sorted([d for d in runs_root.iterdir() if d.is_dir()], key=lambda x: x.name)
+            adv_root = runs_root / "osga_advanced_mae38"
+            if adv_root.is_dir():
+                target_dirs.extend(sorted([d for d in adv_root.iterdir() if d.is_dir()], key=lambda x: x.name))
         seen = set()
         for rdir in target_dirs:
-            for name in ("best.pt", "stage2_best.pt", "stage1_best.pt", "last.pt", "stage1_last.pt", "stage2_last.pt"):
+            for name in ("best.pt", "best_joint.pt", "stage2_best.pt", "stage1_best.pt", "last.pt", "stage1_last.pt", "stage2_last.pt"):
                 p = rdir / name
                 if not p.is_file() or str(p.resolve()) in seen:
                     continue
                 seen.add(str(p.resolve()))
+                rel_path = (
+                    str(p.resolve().relative_to(repo_root)).replace("\\", "/")
+                    if repo_root in p.resolve().parents
+                    else str(p).replace("\\", "/")
+                )
                 info: dict[str, Any] = {
                     "run_id": rdir.name,
                     "name": name,
                     "label": f"{rdir.name}/{name}",
-                    "path": str(p),
+                    "path": rel_path,
+                    "rel_path": rel_path,
                     "size_bytes": p.stat().st_size,
                     "last_modified": p.stat().st_mtime,
                 }
                 try:
                     data = torch.load(str(p), map_location="cpu", weights_only=False)
+                    mkw = data.get("model_kwargs") or {}
                     info["epoch"] = data.get("epoch")
                     info["stage"] = data.get("stage")
                     info["val_mae"] = data.get("val_mae")
                     info["val_heatmap_mse"] = data.get("val_heatmap_mse")
                     info["model_name"] = data.get("model_name", "osga")
                     info["img_size"] = data.get("img_size", 384)
-                except Exception:
-                    pass
+                    info["landmark_scheme"] = mkw.get("landmark_scheme", "legacy13")
+                    info["heat_mode"] = mkw.get("heat_mode", "standard")
+                    info["pool_mode"] = mkw.get("pool_mode", "roi_align")
+                    info["use_global_branch"] = bool(mkw.get("use_global_branch", False))
+                    info["use_sex_residual_head"] = bool(mkw.get("use_sex_residual_head", False))
+                    info["compatible"] = True
+                except Exception as exc:
+                    info["compatible"] = False
+                    info["load_error"] = str(exc)
                 ckpts.append(info)
         return ckpts
 

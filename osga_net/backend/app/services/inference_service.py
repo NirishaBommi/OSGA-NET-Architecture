@@ -176,7 +176,7 @@ class InferenceService:
         node_names = scheme_info["node_names"]
         edges = scheme_info["edges"]
         disp_base = int(scheme_info["display_index_base"])
-        return AssessmentResult(
+        result_obj = AssessmentResult(
             assessment_id=assessment.id,
             result_source="real_inference",
             model_name="OSGA-Net",
@@ -215,6 +215,12 @@ class InferenceService:
                 "Uncertainty interval reflects model distribution spread, not prospective clinical calibration.",
             ],
         )
+        # Transient runtime metadata (not altering SQLite schema)
+        result_obj._quality_control = pred_dict.get("quality_control")
+        result_obj._transform_meta = pred_dict.get("transform_meta")
+        result_obj._landmark_scheme = scheme
+        result_obj._display_index_base = disp_base
+        return result_obj
 
     def infer(self, assessment: Assessment, image_path: Path, male: bool, chron_months: float | None = None) -> AssessmentResult:
         if self.predictor is None:

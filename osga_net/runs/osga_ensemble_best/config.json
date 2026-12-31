@@ -1,0 +1,25 @@
+{
+  "model": "ensemble",
+  "variant": "pmf_median_7_incl_v2_emd_plus_bt_tta",
+  "weights_fit_split": "val",
+  "members": [
+    "ablation_no_film_tta",
+    "ablation_no_gat_tta",
+    "osga_full_tta",
+    "osga_rus13_tta",
+    "ablation_osga_full",
+    "ablation_no_landmark",
+    "local_384_rus13_v2_emd_tta_flip",
+    "base_transformer_tta"
+  ],
+  "weights": {
+    "ablation_no_film_tta": 0.1156,
+    "ablation_no_gat_tta": 0.1156,
+    "osga_full_tta": 0.1156,
+    "osga_rus13_tta": 0.1156,
+    "ablation_osga_full": 0.1156,
+    "ablation_no_landmark": 0.1156,
+    "local_384_rus13_v2_emd_tta_flip": 0.0365,
+    "base_transformer_tta": 0.27
+  }
+}

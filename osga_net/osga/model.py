@@ -4,13 +4,38 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torchvision.models import efficientnet_v2_s, EfficientNet_V2_S_Weights
+from torchvision.models import (
+    efficientnet_v2_s, EfficientNet_V2_S_Weights,
+    efficientnet_v2_m, EfficientNet_V2_M_Weights,
+    convnext_small, ConvNeXt_Small_Weights,
+    convnext_base, ConvNeXt_Base_Weights,
+)
 from torchvision.ops import roi_align
 
 from .landmarks import NUM_NODES, build_adjacency, get_landmark_scheme
 
 NUM_BINS = 228                     # 1..228 months
 SOFTARGMAX_BETA = 30.0
+
+BACKBONE_SPECS: dict[str, dict] = {
+    "effnetv2_s": {"c3": 64, "c4": 160, "c5": 1280, "idx3": 3, "idx4": 5},
+    "effnetv2_m": {"c3": 80, "c4": 176, "c5": 1280, "idx3": 3, "idx4": 5},
+    "convnext_small": {"c3": 192, "c4": 384, "c5": 768, "idx3": 3, "idx4": 5},
+    "convnext_base": {"c3": 256, "c4": 512, "c5": 1024, "idx3": 3, "idx4": 5},
+}
+
+
+def build_backbone_features(backbone_name: str, pretrained: bool) -> nn.Module:
+    nm = str(backbone_name or "effnetv2_s").lower()
+    if nm == "effnetv2_s":
+        return efficientnet_v2_s(weights=EfficientNet_V2_S_Weights.IMAGENET1K_V1 if pretrained else None).features
+    if nm == "effnetv2_m":
+        return efficientnet_v2_m(weights=EfficientNet_V2_M_Weights.IMAGENET1K_V1 if pretrained else None).features
+    if nm == "convnext_small":
+        return convnext_small(weights=ConvNeXt_Small_Weights.IMAGENET1K_V1 if pretrained else None).features
+    if nm == "convnext_base":
+        return convnext_base(weights=ConvNeXt_Base_Weights.IMAGENET1K_V1 if pretrained else None).features
+    raise ValueError(f"Unsupported backbone_name '{backbone_name}'; choose {'|'.join(BACKBONE_SPECS)}")
 
 
 def _uniform_grid_coords() -> torch.Tensor:
@@ -111,7 +136,8 @@ class OSGANet(nn.Module):
                  use_global_branch: bool = False, global_pool: str = "gem",
                  pool_source: str = "c5", pool_mode: str = "roi_align",
                  late_sex_embed: bool = False, learnable_adj_alpha: float = 0.0,
-                 drop_path_rate: float = 0.0):
+                 drop_path_rate: float = 0.0, detach_soft_heatmap: bool | None = None,
+                 backbone_name: str = "effnetv2_s", use_sex_residual_head: bool = False):
         super().__init__()
         if heat_mode not in ("standard", "multiscale"):
             raise ValueError(f"Unsupported heat_mode '{heat_mode}'; expected 'standard' or 'multiscale'")
@@ -121,40 +147,52 @@ class OSGANet(nn.Module):
             raise ValueError(f"Unsupported pool_mode '{pool_mode}'; expected 'roi_align' or 'soft_heatmap'")
         if global_pool not in ("gem", "gap"):
             raise ValueError(f"Unsupported global_pool '{global_pool}'; expected 'gem' or 'gap'")
+        bb_name = str(backbone_name or "effnetv2_s").lower()
+        if bb_name not in BACKBONE_SPECS:
+            raise ValueError(f"Unsupported backbone_name '{backbone_name}'; choose {'|'.join(BACKBONE_SPECS)}")
+        bb_spec = BACKBONE_SPECS[bb_name]
+        c3_ch, c4_ch, D = int(bb_spec["c3"]), int(bb_spec["c4"]), int(bb_spec["c5"]) if bb_name != "effnetv2_s" else int(feat_dim)
         get_landmark_scheme(landmark_scheme)
+        resolved_detach_soft = bool(detach_roi_coords) if detach_soft_heatmap is None else bool(detach_soft_heatmap)
         self.cfg = dict(
             pretrained=pretrained, use_landmark=use_landmark, use_film=use_film, use_gat=use_gat,
             ordinal=ordinal, use_chron=use_chron, detach_roi_coords=detach_roi_coords,
+            detach_soft_heatmap=resolved_detach_soft,
             heat_mode=heat_mode, landmark_scheme=landmark_scheme,
             roi_frac=roi_frac, dropout=dropout,
             use_global_branch=use_global_branch, global_pool=global_pool,
             pool_source=pool_source, pool_mode=pool_mode,
             late_sex_embed=late_sex_embed, learnable_adj_alpha=learnable_adj_alpha,
             drop_path_rate=drop_path_rate,
+            backbone_name=bb_name,
+            use_sex_residual_head=bool(use_sex_residual_head),
         )
         self.use_landmark, self.use_film, self.use_gat = use_landmark, use_film, use_gat
         self.ordinal, self.use_chron, self.roi_frac = ordinal, use_chron, roi_frac
         self.detach_roi_coords = detach_roi_coords
+        self.detach_soft_heatmap = resolved_detach_soft
         self.heat_mode = heat_mode
         self.landmark_scheme = landmark_scheme
+        self.backbone_name = bb_name
+        self._bb_idx3, self._bb_idx4 = int(bb_spec["idx3"]), int(bb_spec["idx4"])
         self.use_global_branch = bool(use_global_branch)
         self.pool_source = pool_source
         self.pool_mode = pool_mode
         self.late_sex_embed = bool(late_sex_embed)
         self.learnable_adj_alpha = float(learnable_adj_alpha)
-        self.backbone = effnet_features(pretrained)
+        self.use_sex_residual_head = bool(use_sex_residual_head)
+        self.backbone = build_backbone_features(bb_name, pretrained)
         if drop_path_rate > 0.0:
             sd_mods = [m for m in self.backbone.modules() if m.__class__.__name__ == "StochasticDepth"]
             for i, m in enumerate(sd_mods):
                 m.p = float(drop_path_rate) * (i / max(1, len(sd_mods) - 1))
-        D = feat_dim
         if self.pool_source == "c4":
             self.c4_proj = nn.Sequential(
-                nn.Conv2d(160, D, 1, bias=False), nn.BatchNorm2d(D), nn.SiLU(True)
+                nn.Conv2d(c4_ch, D, 1, bias=False), nn.BatchNorm2d(D), nn.SiLU(True)
             )
         if use_landmark:
             if heat_mode == "multiscale":
-                self.heat_head = MultiScaleLandmarkHead(c3_ch=64, c4_ch=160, c5_ch=D, num_nodes=NUM_NODES)
+                self.heat_head = MultiScaleLandmarkHead(c3_ch=c3_ch, c4_ch=c4_ch, c5_ch=D, num_nodes=NUM_NODES)
             else:
                 self.heat_head = nn.Sequential(
                     nn.Conv2d(D, 256, 3, padding=1), nn.BatchNorm2d(256), nn.ReLU(True), nn.Upsample(scale_factor=2),
@@ -190,6 +228,13 @@ class OSGANet(nn.Module):
             head_in += 64
         self.head = nn.Sequential(nn.Linear(head_in, 512), nn.ReLU(True), nn.Dropout(dropout),
                                   nn.Linear(512, num_bins if ordinal else 1))
+        if self.use_sex_residual_head:
+            # Zero-init sex-conditioned residual correction (in months) capturing puberty divergence
+            self.sex_res_head = nn.Sequential(
+                nn.Linear(head_in + 1, 128), nn.SiLU(True), nn.Linear(128, 1)
+            )
+            nn.init.zeros_(self.sex_res_head[-1].weight)
+            nn.init.zeros_(self.sex_res_head[-1].bias)
         self.register_buffer("bins", torch.arange(1, num_bins + 1, dtype=torch.float32))
 
     # ---- parameter groups (backbone gets a lower LR) ----
@@ -238,11 +283,13 @@ class OSGANet(nn.Module):
             return self.backbone(img), None, None
         x = img
         c3 = c4 = None
+        idx3 = getattr(self, "_bb_idx3", 3)
+        idx4 = getattr(self, "_bb_idx4", 5)
         for idx, block in enumerate(self.backbone):
             x = block(x)
-            if idx == 3:
+            if idx == idx3:
                 c3 = x
-            elif idx == 5:
+            elif idx == idx4:
                 c4 = x
         return x, c3, c4
 
@@ -268,11 +315,14 @@ class OSGANet(nn.Module):
         pool_feat = self.c4_proj(c4) if (getattr(self, "pool_source", "c5") == "c4" and c4 is not None) else feat
         _, _, Hf, Wf = pool_feat.shape
         if getattr(self, "pool_mode", "roi_align") == "soft_heatmap" and heat is not None:
-            # Paper Sec. III-E: normalized predicted heatmaps act as differentiable soft spatial pooling masks
-            hm_resized = F.interpolate(heat.float(), size=(Hf, Wf), mode="bilinear", align_corners=False)
+            # Paper Sec. III-E: normalized predicted heatmaps act as soft spatial pooling masks.
+            # When detach_soft_heatmap=True (default with detach_roi_coords=True), stop KL gradients
+            # from leaking back into heat_head through the attention pooling weights.
+            hm_src = heat.float().detach() if getattr(self, "detach_soft_heatmap", self.detach_roi_coords) else heat.float()
+            hm_resized = F.interpolate(hm_src, size=(Hf, Wf), mode="bilinear", align_corners=False)
             w_flat = torch.softmax(hm_resized.flatten(2) * 10.0, dim=-1)      # B, K, Hf*Wf
             f_flat = pool_feat.float().flatten(2)                             # B, D, Hf*Wf
-            nodes = torch.einsum("bkn,bdn->bkd", w_flat, f_flat) + self.coord_embed(coords)
+            nodes = torch.einsum("bkn,bdn->bkd", w_flat, f_flat) + self.coord_embed(c_roi)
             half = self.roi_frac * Wf
             cx, cy = c_roi[..., 0] * Wf, c_roi[..., 1] * Hf
         else:
@@ -281,7 +331,7 @@ class OSGANet(nn.Module):
             bidx = torch.arange(B, device=pool_feat.device, dtype=torch.float32).view(B, 1).expand(B, NUM_NODES)
             boxes = torch.stack([bidx, cx - half, cy - half, cx + half, cy + half], -1).reshape(-1, 5)
             r = roi_align(pool_feat.float(), boxes, output_size=2, spatial_scale=1.0, sampling_ratio=2, aligned=True)
-            nodes = r.mean((2, 3)).view(B, NUM_NODES, D) + self.coord_embed(coords)
+            nodes = r.mean((2, 3)).view(B, NUM_NODES, D) + self.coord_embed(c_roi)
 
         aux_boxes = None
         if return_aux:
@@ -357,9 +407,18 @@ class OSGANet(nn.Module):
             p = torch.softmax(out.float(), -1)
             mean = (p * self.bins).sum(-1)
             var = (p * (self.bins - mean.unsqueeze(-1)) ** 2).sum(-1)
+            if getattr(self, "use_sex_residual_head", False) and hasattr(self, "sex_res_head"):
+                delta = self.sex_res_head(torch.cat([z_fused.float(), male.float().unsqueeze(-1)], dim=-1)).squeeze(-1)
+                mean = (mean + delta).clamp(1.0, float(self.bins[-1].item()))
+                res["sex_residual_months"] = delta
             res.update(logits=out, probs=p, pred=mean, std=var.clamp_min(1e-8).sqrt())
         else:
-            res.update(pred=120.0 + 50.0 * out.squeeze(-1), std=torch.zeros_like(male))
+            pred_lin = 120.0 + 50.0 * out.squeeze(-1)
+            if getattr(self, "use_sex_residual_head", False) and hasattr(self, "sex_res_head"):
+                delta = self.sex_res_head(torch.cat([z_fused.float(), male.float().unsqueeze(-1)], dim=-1)).squeeze(-1)
+                pred_lin = (pred_lin + delta).clamp(1.0, 228.0)
+                res["sex_residual_months"] = delta
+            res.update(pred=pred_lin, std=torch.zeros_like(male))
         return res
 
 

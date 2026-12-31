@@ -186,6 +186,10 @@ def serialize_prediction_result(res: AssessmentResult, assessment: Assessment) -
             y_norm=lm["y_norm"],
             x_orig_px=lm["x_orig_px"],
             y_orig_px=lm["y_orig_px"],
+            in_bounds=lm.get("in_bounds"),
+            spatial_std_norm=lm.get("spatial_std_norm"),
+            entropy_norm=lm.get("entropy_norm"),
+            raw_peak_activation=lm.get("raw_peak_activation"),
         )
         for lm in res.landmarks_json
     ]
@@ -206,14 +210,23 @@ def serialize_prediction_result(res: AssessmentResult, assessment: Assessment) -
         cdf = np.cumsum(np.asarray(dist, dtype=np.float64))
         p90_interval = [float(np.searchsorted(cdf, 0.05) + 1), float(np.searchsorted(cdf, 0.95) + 1)]
 
+    model_dict = {
+        "name": res.model_name,
+        "version": res.model_version,
+        "checkpoint_id": res.checkpoint_id,
+        "img_size": res.img_size,
+    }
+    ckpt_rel = getattr(res, "_checkpoint_path", None)
+    if ckpt_rel:
+        model_dict["checkpoint_path"] = ckpt_rel
+    lm_scheme = getattr(res, "_landmark_scheme", None) or (res.graph_json or {}).get("landmark_scheme")
+    disp_base = getattr(res, "_display_index_base", None)
+    if disp_base is None and res.graph_json:
+        disp_base = res.graph_json.get("display_index_base")
+
     return PredictionResultSchema(
         result_source=res.result_source,
-        model={
-            "name": res.model_name,
-            "version": res.model_version,
-            "checkpoint_id": res.checkpoint_id,
-            "img_size": res.img_size,
-        },
+        model=model_dict,
         input={
             "width": assessment.image_original_width or 384,
             "height": assessment.image_original_height or 384,
@@ -255,6 +268,10 @@ def serialize_prediction_result(res: AssessmentResult, assessment: Assessment) -
         film=res.film_json,
         timing_ms=res.timing_ms,
         limitations=res.limitations_json,
+        quality_control=getattr(res, "_quality_control", None),
+        transform_meta=getattr(res, "_transform_meta", None),
+        landmark_scheme=lm_scheme,
+        display_index_base=disp_base,
     )
 
 

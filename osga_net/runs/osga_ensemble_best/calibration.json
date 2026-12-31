@@ -1,0 +1,48 @@
+{
+  "interval_calibration": {
+    "available": true,
+    "method": "ordinal_pmf_quantiles",
+    "mean_calibration_error": 0.0964,
+    "is_calibrated": false,
+    "levels": [
+      {
+        "expected_coverage": 0.5,
+        "expected_pct": 50.0,
+        "observed_coverage": 0.6846,
+        "observed_pct": 68.46,
+        "calibration_error": 0.1846,
+        "signed_coverage_gap": 0.1846,
+        "mean_interval_width_months": 12.71
+      },
+      {
+        "expected_coverage": 0.8,
+        "expected_pct": 80.0,
+        "observed_coverage": 0.9154,
+        "observed_pct": 91.54,
+        "calibration_error": 0.1154,
+        "signed_coverage_gap": 0.1154,
+        "mean_interval_width_months": 24.43
+      },
+      {
+        "expected_coverage": 0.9,
+        "expected_pct": 90.0,
+        "observed_coverage": 0.9604,
+        "observed_pct": 96.04,
+        "calibration_error": 0.0604,
+        "signed_coverage_gap": 0.0604,
+        "mean_interval_width_months": 31.77
+      },
+      {
+        "expected_coverage": 0.95,
+        "expected_pct": 95.0,
+        "observed_coverage": 0.9753,
+        "observed_pct": 97.53,
+        "calibration_error": 0.0253,
+        "signed_coverage_gap": 0.0253,
+        "mean_interval_width_months": 38.36
+      }
+    ],
+    "note": "Empirical central PMF coverage measured across 50%, 80%, 90%, 95% (mean abs calibration error = 0.096). Intervals show miscalibration (>5% mean gap); uncertainty should not be treated as strictly calibrated without post-hoc validation scaling."
+  },
+  "split_protocol": "development split - Bayes L1 PMF-median 7-model (incl. local V2 EMD) + transformer TTA-flip blend (val-fit)"
+}

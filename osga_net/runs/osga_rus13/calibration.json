@@ -1,49 +1,49 @@
 {
-  "uncertainty_threshold_p90": 10.910173416137697,
+  "uncertainty_threshold_p90": 11.103401124858852,
   "interval_calibration": {
     "available": true,
     "method": "ordinal_pmf_quantiles",
-    "mean_calibration_error": 0.052,
+    "mean_calibration_error": 0.0576,
     "is_calibrated": false,
     "levels": [
       {
         "expected_coverage": 0.5,
         "expected_pct": 50.0,
-        "observed_coverage": 0.6189,
-        "observed_pct": 61.89,
-        "calibration_error": 0.1189,
-        "signed_coverage_gap": 0.1189,
-        "mean_interval_width_months": 12.27
+        "observed_coverage": 0.63,
+        "observed_pct": 63.0,
+        "calibration_error": 0.13,
+        "signed_coverage_gap": 0.13,
+        "mean_interval_width_months": 12.48
       },
       {
         "expected_coverage": 0.8,
         "expected_pct": 80.0,
-        "observed_coverage": 0.8518,
-        "observed_pct": 85.18,
-        "calibration_error": 0.0518,
-        "signed_coverage_gap": 0.0518,
-        "mean_interval_width_months": 23.53
+        "observed_coverage": 0.859,
+        "observed_pct": 85.9,
+        "calibration_error": 0.059,
+        "signed_coverage_gap": 0.059,
+        "mean_interval_width_months": 23.89
       },
       {
         "expected_coverage": 0.9,
         "expected_pct": 90.0,
-        "observed_coverage": 0.9255,
-        "observed_pct": 92.55,
-        "calibration_error": 0.0255,
-        "signed_coverage_gap": 0.0255,
-        "mean_interval_width_months": 30.47
+        "observed_coverage": 0.9271,
+        "observed_pct": 92.71,
+        "calibration_error": 0.0271,
+        "signed_coverage_gap": 0.0271,
+        "mean_interval_width_months": 30.9
       },
       {
         "expected_coverage": 0.95,
         "expected_pct": 95.0,
-        "observed_coverage": 0.962,
-        "observed_pct": 96.2,
-        "calibration_error": 0.012,
-        "signed_coverage_gap": 0.012,
-        "mean_interval_width_months": 36.67
+        "observed_coverage": 0.9643,
+        "observed_pct": 96.43,
+        "calibration_error": 0.0143,
+        "signed_coverage_gap": 0.0143,
+        "mean_interval_width_months": 37.15
       }
     ],
-    "note": "Empirical central PMF coverage measured across 50%, 80%, 90%, 95% (mean abs calibration error = 0.052). Intervals show miscalibration (>5% mean gap); uncertainty should not be treated as strictly calibrated without post-hoc validation scaling."
+    "note": "Empirical central PMF coverage measured across 50%, 80%, 90%, 95% (mean abs calibration error = 0.058). Intervals show miscalibration (>5% mean gap); uncertainty should not be treated as strictly calibrated without post-hoc validation scaling."
   },
   "split_protocol": "development split - not comparable to Table II"
 }

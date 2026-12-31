@@ -66,11 +66,17 @@ async def direct_predict(
         raise HTTPException(status_code=422, detail=f"Invalid sex value: {sex}. Expected 'male' or 'female'.")
 
     chron_months = float(chronological_age * 12.0) if chronological_age is not None else None
-    predictor = inference_service.get_predictor(run_id=run_id, ckpt_path=ckpt_path)
+    try:
+        predictor = inference_service.get_predictor(run_id=run_id, ckpt_path=ckpt_path)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Failed to load selected checkpoint '{ckpt_path or run_id}': {exc}",
+        )
     if predictor is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Trained checkpoint missing or not loaded. Train a model or select a valid checkpoint.",
+            detail=f"Requested checkpoint '{ckpt_path or run_id or 'default'}' missing or not loaded. No fallback was performed.",
         )
 
     assessment = Assessment(
@@ -91,6 +97,12 @@ async def direct_predict(
     try:
         resolved = inference_service.resolve_checkpoint(run_id=run_id, ckpt_path=ckpt_path)
         ckpt_label = f"{resolved.parent.name}/{resolved.name}" if resolved else "default"
+        repo_root = Path(settings.RUNS_DIR).resolve().parent
+        ckpt_rel = (
+            str(resolved.resolve().relative_to(repo_root)).replace("\\", "/")
+            if (resolved and repo_root in resolved.resolve().parents)
+            else (str(resolved).replace("\\", "/") if resolved else None)
+        )
         result = inference_service.infer_with_predictor(
             predictor=predictor,
             ckpt_label=ckpt_label,
@@ -99,10 +111,19 @@ async def direct_predict(
             male=is_male,
             chron_months=chron_months,
         )
+        qc_meta = getattr(result, "_quality_control", None)
+        tf_meta = getattr(result, "_transform_meta", None)
+        lm_scheme = getattr(result, "_landmark_scheme", None)
+        disp_base = getattr(result, "_display_index_base", None)
         assessment.status = "completed"
         db.add(result)
         db.commit()
         db.refresh(result)
+        result._quality_control = qc_meta
+        result._transform_meta = tf_meta
+        result._landmark_scheme = lm_scheme
+        result._display_index_base = disp_base
+        result._checkpoint_path = ckpt_rel
         return serialize_prediction_result(result, assessment)
     except Exception as e:
         assessment.status = "failed"
